@@ -8,6 +8,9 @@
       "id": "host",
       "address": "192.168.100.1:12080",
       "path": "host",
+      "icon": "windows",
+      "platform": "Windows · хост",
+      "desc": "Windows-хост разработчика: локальные MCP-серверы для файлов, git, браузера, заметок и IDE.",
       "services": [
         { "id": "opencode", "mcp": false },
         "desktop-commander",
@@ -31,6 +34,9 @@
       "id": "wsl-debian",
       "address": "192.168.100.1:12080",
       "path": "wsl/debian",
+      "icon": "terminal",
+      "platform": "WSL2 · Debian",
+      "desc": "Docker-бэкенды в WSL Debian: графовая и векторная память, поиск, документация.",
       "services": [
         "cognee",
         "graphiti",
@@ -51,6 +57,9 @@
       "id": "workstation",
       "address": "192.168.100.1:12080",
       "path": "workstation",
+      "icon": "vm",
+      "platform": "Hyper-V · виртуальная машина",
+      "desc": "Виртуальная машина Hyper-V с отдельным окружением и собственным набором локальных серверов.",
       "services": [
         "desktop-commander",
         "windows-mcp",
@@ -71,8 +80,10 @@
       "id": "global",
       "address": "192.168.100.1:12080",
       "path": "global",
+      "icon": "container",
+      "platform": "Docker · global-стенд",
+      "desc": "Общий Docker-стенд: сервисы памяти, документации и загрузки страниц для всех проектов.",
       "services": ["cognee", "graphiti", "memory-bank-mcp", "gdrive", "sequentialthinking", "fetch", "context7"]
     }
   ]
 }
-

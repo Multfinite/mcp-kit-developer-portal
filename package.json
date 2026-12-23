@@ -5,16 +5,10 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
     "start": "node server/index.mjs",
     "test": "node --test server/test"
   },
-  "devDependencies": {
-    "@types/node": "22.19.17",
-    "typescript": "5.9.3",
-    "vite": "7.3.7",
-    "vite-plugin-singlefile": "2.3.0"
+  "engines": {
+    "node": ">=20"
   }
 }

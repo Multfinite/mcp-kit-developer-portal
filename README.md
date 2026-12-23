@@ -1,14 +1,27 @@
 # MCP Kit — локальный портал MCP-серверов
 
-Статический навигационный сайт для стенда MCP-серверов (host, wsl-debian, workstation, global).
-Чистые HTML + CSS + ванильный JS: без фреймворков, без бэкенда, без внешних запросов
-(ни CDN, ни веб-шрифтов, ни внешних иконок) — работает офлайн и в локальной сети.
+Портал для стенда MCP-серверов (host, wsl-debian, workstation, global).
+Node.js-бэкенд генерирует страницы машин и сервисов из `server.config.json`,
+а фронтенд (HTML + CSS + ванильный JS) рисует их в едином дизайн-языке и
+показывает живой статус MCP endpoint'ов.
+
+Без фреймворков, без внешних запросов (ни CDN, ни веб-шрифтов, ни внешних
+иконок) — работает офлайн и в локальной сети.
 
 ## Что внутри
 
 | Файл | Назначение |
 | --- | --- |
-| `index.html` | Главная: карточки машин, поиск по сервисам, быстрые ссылки, галерея шаблонов |
+| `server/index.mjs` | Точка входа бэкенда (`npm start`), читает конфиг, слушает порт |
+| `server/app.mjs` | HTTP-слой: генерация страниц по маршрутам, JSON API, раздача ассетов |
+| `server/render.mjs` | Серверный шаблонизатор: подставляет bootstrap, `data-*` и пути с учётом `basePath` |
+| `server/config.mjs` | Загрузка и валидация `server.config.json` |
+| `server/probe.mjs` | Проба MCP endpoint'ов (`GET <root>/mcp`, таймаут) |
+| `server/status.mjs` | Статус всех сервисов с кэшем и дедупликацией параллельных проверок |
+| `server/test/` | Тесты `node:test`: конфиг, пробы, кэш, страницы, API |
+| `server.config.json` | Конфигурация: адрес/порт, машины, сервисы, таймауты, `basePath` |
+| `scripts/start-portal.ps1` | Запуск портала для задачи Windows «Multfinite-MCPKit-portal» |
+| `public/index.html` | Главная: карточки машин, поиск по сервисам, быстрые ссылки, галерея шаблонов |
 | `public/machine.html` | Страница машины: крошки, шапка, группы сервисов, фильтр, пустое состояние |
 | `public/service.html` | Страница сервиса: «Подключение» (URL + вкладки-сниппеты) и «Детали» |
 | `public/service-nested.html` | Сервис с подстраницами (`/host/opencode/`, `/host/opencode/ensamble/`) |
@@ -18,57 +31,108 @@
 | `public/oidc.html` | Минималистичная карточка OIDC-провайдера |
 | `public/error-404.html`, `error-500.html`, `error-502.html`, `error-503.html` | Страницы ошибок с подсказкой «проверьте, что сервис запущен» |
 | `public/styles.css` | Единый дизайн-язык: токены (CSS custom properties) + компоненты |
-| `public/app.js` | Данные + тема, поиск/фильтры, копирование, табы, toast, рендер страниц |
-| `server/` | Node.js-бэкенд: статика портала + JSON API статуса MCP-серверов |
-| `server.config.json` | Конфигурация бэкенда: адрес, порт, машины, сервисы, таймауты |
+| `public/app.js` | Каталог метаданных + тема, поиск/фильтры, копирование, табы, toast, рендер страниц |
 
-> Почему `index.html` лежит в корне, а остальное — в `public/`: превью собирается Vite
-> (`npm run build` → `dist/`). `src/site-entry.ts` лишь подключает `public/styles.css` и
-> `public/app.js` к `index.html`, чтобы `dist/index.html` был автономным файлом. Остальные
-> страницы подключают те же `styles.css` и `app.js` обычными `<link>`/`<script>`.
-> На своём nginx достаточно отдавать содержимое `dist/` — либо положить все файлы в одну
-> папку и в `index.html` заменить `<script type="module" src="/src/site-entry.ts">` на
-> `<link rel="stylesheet" href="styles.css">` и `<script src="app.js"></script>`.
+## Быстрый старт
 
-Во всех страницах URL относительные — сайт работает и в корне, и в подкаталоге.
+```sh
+npm start   # http://127.0.0.1:8130/  (порт и хост из server.config.json; PORT / HOST переопределяют)
+npm test    # node --test server/test
+```
 
-## Как добавить сервис
+Нужен только Node.js 20+ — у проекта нет зависимостей.
 
-Все данные — в начале `public/app.js`.
+## Маршруты
 
-1. Если сервис новый, добавьте запись в `CATALOG`:
+Бэкенд сам создаёт страницу для каждой машины и каждого сервиса из конфига:
 
-   ```js
-   'my-service': {
-     type: 'search',          // database | memory | search | browser | files | git | code | mcp
-     group: 'mcp',            // mcp | service | infra | other  (по умолчанию mcp)
-     desc: 'Короткое описание сервиса.',
-     // mcp: false,           // если у сервиса нет MCP endpoint (обычная веб-страница)
-     // children: [ { id: 'board', title: 'Доска', icon: 'board', desc: '…' } ], // подстраницы
-   },
-   ```
+| Путь | Страница |
+| --- | --- |
+| `/` | Главная: машины, поиск, быстрые ссылки, галерея шаблонов |
+| `/<путь машины>/` | Страница машины, например `/host/` или `/wsl/debian/` |
+| `/<путь машины>/<сервис>/` | Страница сервиса, например `/host/git/` |
+| `/<путь машины>/<сервис>/<подстраница>/` | Подстраница сервиса, например `/host/opencode/ensamble/` |
+| `/status/` | Статус сервисов |
+| `/oauth2/sign_in`, `/oauth2/error`, `/oidc/` | Страницы аутентификации |
+| `/public/*` | Статическая галерея шаблонов (без бэкенда) |
 
-2. Добавьте его `id` в `services` нужной машины. Для переопределения полей на конкретной машине
-   передайте объект: `{ id: 'playwright', desc: 'Headless-браузер в Docker' }`.
+Неизвестная машина, сервис или лишний сегмент пути → страница 404.
+Структура страниц берётся из конфига, поэтому новый сервис появляется на сайте
+сразу после добавления в `server.config.json` и перезапуска.
 
-Всё остальное — карточки, группы, счётчики, поиск, страница сервиса, сниппеты, строка в таблице
-статуса — строится автоматически. Группа на странице машины рендерится, только если в ней есть сервисы.
+## API
 
-## Как добавить машину
+| Метод и путь | Ответ |
+| --- | --- |
+| `GET /api/health` | `{ "status": "ok", "uptimeSec": 12, "now": "…" }` |
+| `GET /api/catalog` | Машины и сервисы из конфига + текущий `basePath` |
+| `GET /api/status` | Статус каждого MCP endpoint: `state` (`up`/`down`), `httpStatus` или `error`, `latencyMs`, `checkedAt`, `summary`, `cached` |
+| `GET /api/status?refresh=1` | Принудительный опрос вне кэша |
 
-Добавьте объект в массив `MACHINES`:
+## Конфигурация
 
-```js
+`server.config.json` (путь переопределяется `MCPKIT_PORTAL_CONFIG`):
+
+```jsonc
 {
-  id: 'lab', icon: 'server',            // иконка из ICONS: windows, terminal, vm, container, server…
-  platform: 'Ubuntu · bare metal', address: '192.168.100.20', path: 'lab',  // path → /lab/…
-  desc: 'Короткое описание машины.',
-  services: ['git', 'filesystem', 'fetch']
+  "host": "127.0.0.1",
+  "port": 8130,
+  "probeTimeoutMs": 4000,
+  "cacheTtlMs": 15000,
+  "basePath": "",                       // публичный префикс, например "/portal"
+  "machines": [
+    {
+      "id": "host",
+      "address": "192.168.100.1:12080",  // entry point host[:port]
+      "path": "host",                   // URL-префикс машины
+      "icon": "windows", "platform": "Windows · хост", "desc": "…",
+      "services": ["git", { "id": "opencode", "mcp": false }]
+    }
+  ]
 }
 ```
 
-Ссылка в шапке, карточка на главной, страница машины и счётчики появятся сами. MCP endpoint
-формируется как `http://<address>/<path>/<service>/mcp`.
+`basePath` влияет только на ссылки в сгенерированных страницах: за nginx портал
+живёт в подкаталоге, а nginx срезает префикс перед проксированием.
+
+Проба — `GET <root>/mcp` с таймаутом `probeTimeoutMs`. Любой HTTP-статус < 500
+(`302`, `401`, `406`…) считается «up»: сервер отвечает. `5xx`, таймаут и сетевая
+ошибка — «down». Результат кэшируется на `cacheTtlMs`; `?refresh=1` обходит кэш.
+
+## Как добавить сервис
+
+1. Добавьте `id` сервиса в `services` нужной машины в `server.config.json`.
+   Объект `{ "id": "playwright", "mcp": true }` позволяет переопределить поля.
+2. (Опционально) Добавьте метаданные в `CATALOG` в начале `public/app.js`:
+   описание, тип, группу, подстраницы.
+
+```js
+'my-service': {
+  type: 'search',          // database | memory | search | browser | files | git | code | mcp
+  group: 'mcp',            // mcp | service | infra | other  (по умолчанию mcp)
+  desc: 'Короткое описание сервиса.',
+  // mcp: false,           // если у сервиса нет MCP endpoint (обычная веб-страница)
+  // children: [ { id: 'board', title: 'Доска', icon: 'board', desc: '…' } ], // подстраницы
+}
+```
+
+Без метаданных карточка тоже отрисуется: тип `mcp` и описание по умолчанию.
+Группа на странице машины рендерится, только если в ней есть сервисы.
+
+## Как добавить машину
+
+Добавьте объект в `machines` в `server.config.json` — карточка на главной,
+страница машины, ссылка в шапке и счётчики появятся сами:
+
+```json
+{
+  "id": "lab", "address": "192.168.100.20:12080", "path": "lab",
+  "icon": "server", "platform": "Ubuntu · bare metal", "desc": "Короткое описание.",
+  "services": ["git", "filesystem", "fetch"]
+}
+```
+
+MCP endpoint формируется как `http://<address>/<path>/<service>/mcp`.
 
 ## Тема и акцентный цвет
 
@@ -84,38 +148,44 @@
 * **Готовый пресет** — изумрудный: `<html lang="ru" data-accent="emerald">`.
   Свой пресет делается копированием блоков `:root[data-accent="emerald"]` (светлый и тёмный).
 
-## Режимы ссылок и деплой
+## Режимы ссылок
 
 `CONFIG.linkMode` в `app.js`:
 
-* `'query'` (по умолчанию) — работает «из коробки» на любой статике:
+* `'path'` (по умолчанию для страниц бэкенда) — боевые адреса `/host/`,
+  `/wsl/debian/cognee/`; включён в bootstrap от сервера.
+* `'query'` — для статической галереи без бэкенда:
   `machine.html?m=host`, `service.html?m=wsl-debian&s=cognee`.
-* `'path'` — боевые адреса `/host/`, `/wsl/debian/cognee/`. Для каждого адреса нужна папка
-  с `index.html`: скопируйте шаблон, поправьте пути к `styles.css`/`app.js` (`../../styles.css`)
-  и добавьте на `<body>` атрибуты `data-machine="wsl-debian" data-service="cognee"`
-  (подстраница: ещё `data-child="ensamble"`). Префикс до корня скрипт определяет по пути к `app.js`
-  (или по `<html data-root="../../">`).
 
-Пример nginx:
+Префикс до корня сайта страница получает из `<html data-root="…">` (его ставит
+сервер); в статической галерее он вычисляется по пути к `app.js`.
+
+## Развёртывание на стенде
+
+Портал опубликован на этом стенде за nginx по адресу
+`http://<host>:12080/portal/` (вход через общий OAuth2/OIDC-гейт, как у остальных
+маршрутов).
+
+nginx:
 
 ```nginx
-server {
-  listen 80;
-  root /srv/mcp-kit;          # содержимое dist/
-  index index.html;
-
-  error_page 404 /error-404.html;
-  error_page 500 /error-500.html;
-  error_page 502 /error-502.html;
-  error_page 503 /error-503.html;
-  location ~ ^/error-\d+\.html$ { internal; }
+location /portal/ {
+  auth_request /_gate;
+  error_page 401 = @oauth2_signin;
+  proxy_pass http://127.0.0.1:8130/;   # слэш на конце срезает /portal/
+  proxy_set_header Host $host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header X-Forwarded-Host $host;
+  proxy_http_version 1.1;
 }
 ```
 
-**Страницы ошибок и относительные пути.** nginx отдаёт `error-*.html` по *исходному* URL
-(например, `/host/foo/bar`), поэтому относительные `styles.css`/`app.js` там не найдутся.
-В каждой странице ошибок/аутентификации есть закомментированный `<base href="/">` —
-раскомментируйте его (для подкаталога укажите `"/mcp-kit/"`).
+Автозапуск на Windows — задача планировщика `Multfinite-MCPKit-portal`
+(при входе пользователя), она выполняет `scripts/start-portal.ps1` с
+`MCPKIT_PORTAL_BASE=/portal` и перезапускает процесс при падении.
+Лог пишется в `portal.log` в корне репозитория.
 
 ## Копирование и HTTP
 
@@ -138,25 +208,10 @@ server {
 
 ## Демо-данные
 
-Адреса, статусы (`DEMO_STATUS`), сниппеты подключения и время проверок — показные.
-Токены и секреты на сайте не хранятся.
+Статусы (`DEMO_STATUS`), сниппеты подключения и время проверок в статической галерее —
+показные. На сгенерированных страницах статус приходит из `/api/status`, а список
+машин и сервисов — из `server.config.json`. Токены и секреты на сайте не хранятся.
 
-## Бэкенд (Node.js)
+## Лицензия
 
-`server/` поднимает портал и API без единой зависимости (только стандартная библиотека, Node.js 20+).
-
-```sh
-npm start   # http://127.0.0.1:8130/  (порт и хост из server.config.json; PORT / HOST переопределяют)
-npm test    # node:test: конфиг, пробы, кэш, статика, API
-```
-
-| Метод и путь | Ответ |
-| --- | --- |
-| `GET /api/health` | `{ "status": "ok", "uptimeSec": 12, "now": "…" }` |
-| `GET /api/status` | статус каждого MCP endpoint: `state` (`up`/`down`), `httpStatus` или `error`, `latencyMs`, `checkedAt`, `summary`, `cached` |
-| `GET /api/status?refresh=1` | принудительный опрос вне кэша |
-
-* Конфиг — `server.config.json` (путь переопределяется `MCPKIT_PORTAL_CONFIG`). `address` машины — это entry point `host[:port]`; на текущем стенде nginx слушает `12080`, поэтому используется `192.168.100.1:12080`.
-* Проба — `GET <root>/mcp` с таймаутом `probeTimeoutMs`. Любой HTTP-статус < 500 (`302`, `401`, `406`…) считается «up»: сервер отвечает. `5xx`, таймаут и сетевая ошибка — «down». Результат кэшируется на `cacheTtlMs`; `?refresh=1` обходит кэш.
-* Статика: `/` → `dist/index.html` (если собран) или `index.html`; отдаются только `dist/` и `public/`, без листинга каталогов, dot-файлов и выхода за корень.
-* Лог: одна строка на запрос, например `GET /api/status 200 34ms`.
+MIT.

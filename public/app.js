@@ -63,6 +63,7 @@
     type: 'mcp',
     group: 'mcp',
     mcp: true,
+    desc: 'MCP-сервер стенда.',
     transport: 'Streamable HTTP (JSON-RPC 2.0)',
     auth: 'OAuth2 Proxy · SSO (OIDC)',
     owner: 'dev · локальный стенд'
@@ -180,6 +181,19 @@
     'global/gdrive': 'unknown'
   };
 
+  /**
+   * Данные от бэкенда. Сгенерированные сервером страницы вставляют
+   * window.__MCPKIT_BOOTSTRAP__ (каталог из server.config.json и живой статус).
+   * Без него (статическая галерея, file://) работает встроенный демо-набор выше.
+   */
+  var BOOTSTRAP = window.__MCPKIT_BOOTSTRAP__ || null;
+  if (BOOTSTRAP) {
+    if (BOOTSTRAP.config) Object.assign(CONFIG, BOOTSTRAP.config);
+    if (BOOTSTRAP.catalog) Object.assign(CATALOG, BOOTSTRAP.catalog);
+    if (BOOTSTRAP.machines) MACHINES = BOOTSTRAP.machines;
+    if (BOOTSTRAP.status) Object.assign(DEMO_STATUS, BOOTSTRAP.status);
+  }
+
   /** Тексты страницы ошибки доступа */
   var AUTH_ERRORS = {
     '401': {
@@ -283,7 +297,7 @@
   function childPath(service, child) { return service.rootPath + child.id + '/'; }
 
   function statusOf(service) {
-    return DEMO_STATUS[service.machine.id + '/' + service.id] || 'up';
+    return DEMO_STATUS[service.machine.id + '/' + service.id] || (BOOTSTRAP ? 'unknown' : 'up');
   }
 
   /* ======================================================================
@@ -321,6 +335,25 @@
     var s = findService(m, q.to.service);
     var child = q.to.child ? s.children.filter(function (c) { return c.id === q.to.child; })[0] : null;
     return href('service', { service: s, child: child });
+  }
+
+  /** Ссылка на шаблон из галереи: query-режим ведёт на файл, path-режим — на маршрут бэкенда */
+  function templateHref(t) {
+    if (CONFIG.linkMode !== 'path') return ROOT + t.file + (t.query || '');
+    var q = new URLSearchParams(t.query || '');
+    var m = q.get('m') ? findMachine(q.get('m')) : null;
+    var s = m && q.get('s') ? findService(m, q.get('s')) : null;
+    switch (t.file) {
+      case 'index.html': return href('home');
+      case 'machine.html': return m ? href('machine', { machine: m }) : href('home');
+      case 'service.html':
+      case 'service-nested.html': return s ? href('service', { service: s }) : href('home');
+      case 'status.html': return href('status');
+      case 'auth-signin.html': return href('signin');
+      case 'auth-error.html': return href('autherror');
+      case 'oidc.html': return href('oidc');
+      default: return ROOT + 'public/' + t.file;
+    }
   }
 
   /* ======================================================================
@@ -759,9 +792,12 @@
 
     var footer = $('[data-site-footer]');
     if (footer) {
+      var pathMode = CONFIG.linkMode === 'path';
       var foot = [
         ['Статус', href('status')], ['Вход', href('signin')], ['OIDC', href('oidc')],
-        ['Ошибка доступа', ROOT + 'auth-error.html'], ['404', ROOT + 'error-404.html'], ['502', ROOT + 'error-502.html']
+        ['Ошибка доступа', pathMode ? href('autherror') : ROOT + 'auth-error.html'],
+        ['404', pathMode ? ROOT + 'public/error-404.html' : ROOT + 'error-404.html'],
+        ['502', pathMode ? ROOT + 'public/error-502.html' : ROOT + 'error-502.html']
       ].map(function (l) { return '<li><a href="' + l[1] + '">' + l[0] + '</a></li>'; }).join('');
       footer.classList.add('site-footer');
       footer.innerHTML = '<div class="container site-footer__inner"><div class="site-footer__brand">' +
@@ -789,7 +825,7 @@
     }).join('');
 
     $('[data-templates]').innerHTML = TEMPLATES.map(function (t) {
-      return '<li><a class="template-link" href="' + ROOT + t.file + (t.query || '') + '"><span class="tile tile--sm">' + icon(t.icon) + '</span>' +
+      return '<li><a class="template-link" href="' + templateHref(t) + '"><span class="tile tile--sm">' + icon(t.icon) + '</span>' +
         '<span class="template-link__body"><span class="template-link__title">' + esc(t.title) + '</span>' +
         '<span class="template-link__file">' + esc(t.file) + '</span></span>' + icon('arrow-right') + '</a></li>';
     }).join('');
@@ -1291,6 +1327,13 @@
   function boot() {
     var page = document.body.getAttribute('data-page') || '';
     var ctx = context();
+
+    // Сервис с подстраницами рендерится тем же шаблоном nested.
+    if (page === 'service') {
+      var ctxMachine = findMachine(ctx.machine);
+      var ctxService = ctxMachine && findService(ctxMachine, ctx.service);
+      if (ctxService && ctxService.children && ctxService.children.length) page = 'nested';
+    }
 
     ensureToastRegion();
     renderChrome(ctx, page);

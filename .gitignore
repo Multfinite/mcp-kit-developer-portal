@@ -10,3 +10,6 @@ Thumbs.db
 *.local
 .idea/
 .vscode/
+
+# runtime log
+*.log

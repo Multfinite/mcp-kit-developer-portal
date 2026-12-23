@@ -2,13 +2,18 @@ import fs from 'node:fs';
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const MACHINE_PATH = /^[a-z0-9][a-z0-9/-]*$/;
+const BASE_PATH = /^(\/[a-z0-9][a-z0-9-]*)*$/;
 
 const DEFAULTS = Object.freeze({
   host: '127.0.0.1',
   port: 8130,
   probeTimeoutMs: 4000,
   cacheTtlMs: 15000,
+  basePath: '',
 });
+
+const MACHINE_TEXT_FIELDS = ['title', 'platform', 'desc', 'icon'];
+const SERVICE_TEXT_FIELDS = ['type', 'group', 'desc', 'title'];
 
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -59,6 +64,9 @@ export function normalizeConfig(input) {
   if (!Number.isInteger(config.cacheTtlMs) || config.cacheTtlMs < 0) {
     fail('config.cacheTtlMs must be a non-negative integer');
   }
+  if (typeof config.basePath !== 'string' || !BASE_PATH.test(config.basePath)) {
+    fail('config.basePath must be "" or a prefix like "/portal"');
+  }
 
   if (!Array.isArray(config.machines) || config.machines.length === 0) {
     fail('config.machines must be a non-empty array');
@@ -101,10 +109,23 @@ export function normalizeConfig(input) {
       if (typeof entry.id !== 'string' || !SLUG.test(entry.id)) fail(`${serviceWhere}.id must be a lowercase slug`);
       if (serviceIds.has(entry.id)) fail(`duplicate service id ${entry.id} on machine ${id}`);
       serviceIds.add(entry.id);
-      return { id: entry.id, mcp: entry.mcp !== false };
+
+      const normalized = { id: entry.id, mcp: entry.mcp !== false };
+      for (const field of SERVICE_TEXT_FIELDS) {
+        if (entry[field] === undefined) continue;
+        if (typeof entry[field] !== 'string' || entry[field] === '') fail(`${serviceWhere}.${field} must be a non-empty string`);
+        normalized[field] = entry[field];
+      }
+      return normalized;
     });
 
-    return { id, address, path: machinePath, services };
+    const normalizedMachine = { id, address, path: machinePath, services };
+    for (const field of MACHINE_TEXT_FIELDS) {
+      if (machine[field] === undefined) continue;
+      if (typeof machine[field] !== 'string' || machine[field] === '') fail(`${where}.${field} must be a non-empty string`);
+      normalizedMachine[field] = machine[field];
+    }
+    return normalizedMachine;
   });
 
   return config;

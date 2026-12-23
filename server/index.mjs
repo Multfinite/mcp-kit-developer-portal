@@ -11,6 +11,7 @@ const config = loadConfig(configPath);
 
 if (process.env.PORT) config.port = Number(process.env.PORT);
 if (process.env.HOST) config.host = process.env.HOST;
+if (process.env.MCPKIT_PORTAL_BASE !== undefined) config.basePath = process.env.MCPKIT_PORTAL_BASE;
 
 const app = createApp({ root, config });
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
+import { createRenderer } from './render.mjs';
 import { createStatusService } from './status.mjs';
 
 const MIME = {
@@ -28,6 +29,12 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
 };
 
+/** Top-level asset URLs served from public/ for the generated pages. */
+const ASSETS = {
+  '/styles.css': 'styles.css',
+  '/app.js': 'app.js',
+};
+
 function isInside(child, parent) {
   return child === parent || child.startsWith(parent + path.sep);
 }
@@ -43,65 +50,81 @@ function sendJson(res, statusCode, payload, { head = false } = {}) {
   res.end(head ? undefined : body);
 }
 
-function sendNotFound(res) {
-  res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Not Found\n');
+function sendHtml(res, html, { statusCode = 200, head = false } = {}) {
+  res.writeHead(statusCode, {
+    ...SECURITY_HEADERS,
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(html),
+    'Cache-Control': 'no-cache',
+  });
+  res.end(head ? undefined : html);
 }
 
 /**
- * Build the portal HTTP server.
- * @param {{root: string, config: object, logger?: {info?: Function, error?: Function}, statusService?: {get: Function}}} options
+ * Build the portal HTTP server: generated pages for every configured
+ * machine/service, JSON APIs and static assets.
+ * @param {{root: string, config: object, logger?: {info?: Function, error?: Function}, statusService?: {get: Function}, renderer?: Function}} options
  */
-export function createApp({ root, config, logger = console, statusService } = {}) {
+export function createApp({ root, config, logger = console, statusService, renderer } = {}) {
   if (!root) throw new TypeError('root is required');
   if (!config) throw new TypeError('config is required');
   if (!fs.existsSync(root)) throw new TypeError(`root does not exist: ${root}`);
 
   const siteRoot = fs.realpathSync(path.resolve(root));
-  const allowedRoots = [path.join(siteRoot, 'dist'), path.join(siteRoot, 'public')];
-  const rootIndex = path.join(siteRoot, 'index.html');
+  const publicDir = fs.realpathSync(path.join(siteRoot, 'public'));
+  const render = renderer ?? createRenderer({ publicDir, basePath: config.basePath ?? '' });
   const status = statusService ?? createStatusService(config);
+  const machines = config.machines;
 
-  async function serveStatic(req, res, pathname, head) {
-    let rel;
+  function bootstrap(extra = {}) {
+    return { config: { linkMode: 'path' }, machines, ...extra };
+  }
+
+  async function statusMap() {
     try {
-      rel = decodeURIComponent(pathname);
-    } catch {
-      return sendNotFound(res);
+      const result = await status.get();
+      const map = {};
+      for (const service of result.services) map[service.id] = service.state;
+      return map;
+    } catch (error) {
+      logger?.error?.(`status probe failed: ${error?.stack ?? error}`);
+      return null;
     }
-    if (rel.includes('\0')) return sendNotFound(res);
+  }
 
-    if (rel === '/') {
-      rel = fs.existsSync(path.join(siteRoot, 'dist', 'index.html')) ? '/dist/index.html' : '/index.html';
+  function matchMachine(segments) {
+    let best = null;
+    for (const machine of machines) {
+      const parts = machine.path ? machine.path.split('/') : [];
+      if (parts.length > segments.length) continue;
+      if (!parts.every((part, index) => segments[index] === part)) continue;
+      if (!best || parts.length > best.parts.length) best = { machine, parts };
     }
-    if (rel.endsWith('/')) rel += 'index.html';
+    return best;
+  }
 
-    const candidate = path.resolve(siteRoot, `.${rel}`);
-    if (!isInside(candidate, siteRoot)) return sendNotFound(res);
-
-    const realFile = await fsp.realpath(candidate).catch(() => null);
-    if (!realFile) return sendNotFound(res);
-
-    const isRootIndex = realFile === rootIndex;
-    const allowedRoot = allowedRoots.find((dir) => isInside(realFile, dir));
-    if (!isRootIndex && !allowedRoot) return sendNotFound(res);
-
-    const relSegments = path.relative(isRootIndex ? siteRoot : allowedRoot, realFile).split(path.sep);
-    if (relSegments.some((segment) => segment.startsWith('.'))) return sendNotFound(res);
-
+  async function serveFile(req, res, filePath, head) {
+    const realFile = await fsp.realpath(filePath).catch(() => null);
+    if (!realFile || !isInside(realFile, publicDir)) {
+      res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found\n');
+      return;
+    }
     const stat = await fsp.stat(realFile).catch(() => null);
-    if (!stat?.isFile()) return sendNotFound(res);
-
+    if (!stat?.isFile()) {
+      res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found\n');
+      return;
+    }
     const type = MIME[path.extname(realFile).toLowerCase()] ?? 'application/octet-stream';
     const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
-    const cacheControl = type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300';
-
+    // No-cache + ETag: cheap revalidation, never a stale app.js after an update.
+    const cacheControl = 'no-cache';
     if (req.headers['if-none-match'] === etag) {
       res.writeHead(304, { ...SECURITY_HEADERS, ETag: etag, 'Cache-Control': cacheControl });
       res.end();
       return;
     }
-
     res.writeHead(200, {
       ...SECURITY_HEADERS,
       'Content-Type': type,
@@ -113,9 +136,7 @@ export function createApp({ root, config, logger = console, statusService } = {}
       res.end();
       return;
     }
-    fs.createReadStream(realFile)
-      .on('error', () => res.destroy())
-      .pipe(res);
+    fs.createReadStream(realFile).on('error', () => res.destroy()).pipe(res);
   }
 
   async function handle(req, res) {
@@ -139,6 +160,11 @@ export function createApp({ root, config, logger = console, statusService } = {}
       return;
     }
 
+    if (url.pathname === '/api/catalog') {
+      sendJson(res, 200, { machines, basePath: config.basePath ?? '' }, { head });
+      return;
+    }
+
     if (url.pathname === '/api/status') {
       try {
         const payload = await status.get({ refresh: url.searchParams.get('refresh') === '1' });
@@ -155,7 +181,79 @@ export function createApp({ root, config, logger = console, statusService } = {}
       return;
     }
 
-    await serveStatic(req, res, url.pathname, head);
+    // Static assets used by the generated pages.
+    if (ASSETS[url.pathname]) {
+      await serveFile(req, res, path.join(publicDir, ASSETS[url.pathname]), head);
+      return;
+    }
+
+    // The static design gallery stays available under /public/.
+    if (url.pathname.startsWith('/public/')) {
+      const candidate = path.resolve(siteRoot, `.${url.pathname}`);
+      if (!isInside(candidate, publicDir)) {
+        res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found\n');
+        return;
+      }
+      await serveFile(req, res, candidate, head);
+      return;
+    }
+
+    let segments;
+    try {
+      segments = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    } catch {
+      sendHtml(res, render('notFound', { bootstrap: bootstrap() }), { statusCode: 404, head });
+      return;
+    }
+
+    if (segments.length === 0) {
+      sendHtml(res, render('home', { bootstrap: bootstrap() }), { head });
+      return;
+    }
+    if (segments.length === 1 && segments[0] === 'status') {
+      const map = await statusMap();
+      sendHtml(res, render('status', { bootstrap: bootstrap(map ? { status: map } : {}) }), { head });
+      return;
+    }
+    if (segments.length === 2 && segments[0] === 'oauth2' && segments[1] === 'sign_in') {
+      sendHtml(res, render('signin', { bootstrap: bootstrap() }), { head });
+      return;
+    }
+    if (segments.length === 2 && segments[0] === 'oauth2' && segments[1] === 'error') {
+      sendHtml(res, render('authError', { bootstrap: bootstrap() }), { head });
+      return;
+    }
+    if (segments.length === 1 && segments[0] === 'oidc') {
+      sendHtml(res, render('oidc', { bootstrap: bootstrap() }), { head });
+      return;
+    }
+
+    const match = matchMachine(segments);
+    if (!match) {
+      sendHtml(res, render('notFound', { bootstrap: bootstrap() }), { statusCode: 404, head });
+      return;
+    }
+    const { machine, parts } = match;
+    const rest = segments.slice(parts.length);
+
+    if (rest.length === 0) {
+      sendHtml(res, render('machine', { machine: machine.id, bootstrap: bootstrap() }), { head });
+      return;
+    }
+
+    const service = machine.services.find((entry) => entry.id === rest[0]);
+    if (!service || rest.length > 2) {
+      sendHtml(res, render('notFound', { bootstrap: bootstrap() }), { statusCode: 404, head });
+      return;
+    }
+
+    sendHtml(res, render('service', {
+      machine: machine.id,
+      service: service.id,
+      child: rest[1],
+      bootstrap: bootstrap(),
+    }), { head });
   }
 
   return http.createServer((req, res) => {
