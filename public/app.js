@@ -151,8 +151,8 @@
   var QUICK_LINKS = [
     { title: 'OpenCode', desc: 'Веб-интерфейс ИИ-агента', icon: 'code', url: '/opencode/', path: '/opencode/', to: { machine: 'host', service: 'opencode' } },
     { title: 'Доска Ensemble', desc: 'Канбан задач и агентов', icon: 'board', url: '/opencode/ensamble/', path: '/opencode/ensamble/', to: { machine: 'host', service: 'opencode', child: 'ensamble' } },
-    { title: 'OIDC', desc: 'Провайдер аутентификации', icon: 'key', path: '/oidc/', to: { page: 'oidc' } },
-    { title: 'OAuth2', desc: 'Прокси авторизации (SSO)', icon: 'shield', path: '/oauth2/', to: { page: 'signin' } }
+    { title: 'Вход (SSO)', desc: 'Authelia · общий гейт', icon: 'key', url: '/auth/', path: '/auth/', to: { page: 'signin' } },
+    { title: 'Doctor', desc: 'Проверка стенда и перезапуск', icon: 'activity', url: '/doctor/', path: '/doctor/', to: { page: 'status' } }
   ];
 
   /** Каталог шаблонов (галерея на главной) */
@@ -321,6 +321,7 @@
   var STATIC_ROUTES = {
     home:      { file: 'index.html',       dir: '' },
     status:    { file: 'status.html',      dir: 'status/' },
+    docs:      { file: 'docs.html',        dir: 'docs/' },
     signin:    { file: 'auth-signin.html', dir: 'oauth2/sign_in' },
     autherror: { file: 'auth-error.html',  dir: 'oauth2/error' },
     oidc:      { file: 'oidc.html',        dir: 'oidc/' }
@@ -874,6 +875,8 @@
         return '<a class="site-nav__link site-nav__link--mono" href="' + href('machine', { machine: m }) + '"' + current + '>' + esc(m.id) + '</a>';
       }).join('');
       links += '<a class="site-nav__link" href="' + href('status') + '"' + (page === 'status' ? ' aria-current="page"' : '') + '>Статус</a>';
+      links += '<a class="site-nav__link" href="' + href('docs') + '"' + (page === 'docs' ? ' aria-current="page"' : '') + '>Документация</a>';
+      links += '<a class="site-nav__link" href="' + ROOT + 'doctor/">Doctor</a>';
       header.classList.add('site-header');
       header.innerHTML = '<div class="container site-header__inner">' +
         '<a class="brand" href="' + href('home') + '" title="На главную"><span class="brand__mark">' + icon('logo') +
@@ -886,7 +889,8 @@
     if (footer) {
       var pathMode = CONFIG.linkMode === 'path';
       var foot = [
-        ['Статус', href('status')], ['Вход', href('signin')], ['OIDC', href('oidc')],
+        ['Статус', href('status')], ['Документация', href('docs')], ['Doctor', ROOT + 'doctor/'],
+        ['Вход', pathMode ? ROOT + 'auth/' : href('signin')],
         ['Ошибка доступа', pathMode ? href('autherror') : ROOT + 'auth-error.html'],
         ['404', pathMode ? ROOT + 'public/error-404.html' : ROOT + 'error-404.html'],
         ['502', pathMode ? ROOT + 'public/error-502.html' : ROOT + 'error-502.html']

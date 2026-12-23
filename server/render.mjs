@@ -8,6 +8,7 @@ const TITLES = {
   authError: 'Требуется вход · MCP Kit',
   oidc: 'Вход через OIDC · MCP Kit',
   notFound: '404 — страница не найдена · MCP Kit',
+  docs: 'Документация · MCP Kit',
 };
 
 const DESCRIPTIONS = {
@@ -17,6 +18,7 @@ const DESCRIPTIONS = {
   authError: 'Доступ к MCP Kit требует повторного входа.',
   oidc: 'Вход в MCP Kit через OIDC-провайдера.',
   notFound: 'Запрошенная страница MCP Kit не существует.',
+  docs: 'Установка, конфигурация и развёртывание портала MCP Kit.',
 };
 
 const TEMPLATES = {
@@ -28,6 +30,7 @@ const TEMPLATES = {
   authError: 'auth-error.html',
   oidc: 'oidc.html',
   notFound: 'error-404.html',
+  docs: 'docs.html',
 };
 
 function escapeHtml(value) {
@@ -56,11 +59,13 @@ export function createRenderer({ publicDir, basePath = '' }) {
     return cache.get(file);
   }
 
-  return function render(name, { machine, service, child, bootstrap, title, description } = {}) {
+  return function render(name, { machine, service, child, bootstrap, title, description, content } = {}) {
     let html = template(name);
     const prefix = basePath;
 
     html = html.replace('<html lang="ru">', `<html lang="ru" data-root="${prefix}/">`);
+
+    if (content) html = html.replace('<!-- docs-content -->', content);
 
     if (bootstrap) {
       const payload = JSON.stringify(bootstrap).replaceAll('<', '\\u003c');
@@ -103,3 +108,4 @@ export function createRenderer({ publicDir, basePath = '' }) {
     return html;
   };
 }
+

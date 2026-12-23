@@ -29,6 +29,13 @@ function makeRoot() {
   }
   fs.writeFileSync(path.join(root, 'public', 'styles.css'), 'body{}');
   fs.writeFileSync(path.join(root, 'public', 'app.js'), '/* app */');
+  fs.writeFileSync(
+    path.join(root, 'public', 'docs.html'),
+    TEMPLATE('docs').replace('<main><h1>docs</h1></main>', '<main><!-- docs-content --></main>'),
+  );
+  fs.mkdirSync(path.join(root, 'docs'));
+  fs.writeFileSync(path.join(root, 'docs', 'index.md'), '# Docs\n\n- [Install](install/)\n');
+  fs.writeFileSync(path.join(root, 'docs', 'install.md'), '# Install\n\nRun `npm start`.\n');
   fs.writeFileSync(path.join(root, 'secret.txt'), 'nope');
   fs.mkdirSync(path.join(root, '.git'));
   fs.writeFileSync(path.join(root, '.git', 'config'), 'nope');
@@ -136,6 +143,34 @@ test('honors a deployment base path', async () => {
     assert.match(html, /data-root="\/portal\/"/);
     assert.match(html, /href="\/portal\/styles.css"/);
     assert.match(html, /src="\/portal\/app.js"/);
+  });
+});
+
+test('generates documentation pages from docs/*.md', async () => {
+  await withApp({}, async (base) => {
+    const index = await fetch(`${base}/docs/`);
+    assert.equal(index.status, 200);
+    const indexHtml = await index.text();
+    assert.match(indexHtml, /<h1>Docs<\/h1>/);
+    assert.match(indexHtml, /href="\/docs\/install\/"/);
+
+    const page = await fetch(`${base}/docs/install/`);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /<h1>Install<\/h1>/);
+    assert.match(html, /<code>npm start<\/code>/);
+    assert.match(html, /aria-current="page"/);
+
+    const missing = await fetch(`${base}/docs/nope/`);
+    assert.equal(missing.status, 404);
+  });
+});
+
+test('redirects /docs to /docs/', async () => {
+  await withApp({}, async (base) => {
+    const response = await fetch(`${base}/docs`, { redirect: 'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/docs/');
   });
 });
 

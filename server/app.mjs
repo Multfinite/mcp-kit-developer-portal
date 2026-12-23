@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
+import { createDocs } from './docs.mjs';
 import { createRenderer } from './render.mjs';
 import { createStatusService } from './status.mjs';
 
@@ -74,6 +75,7 @@ export function createApp({ root, config, logger = console, statusService, rende
   const publicDir = fs.realpathSync(path.join(siteRoot, 'public'));
   const render = renderer ?? createRenderer({ publicDir, basePath: config.basePath ?? '' });
   const status = statusService ?? createStatusService(config);
+  const docs = createDocs({ docsDir: path.join(siteRoot, 'docs') });
   const machines = config.machines;
 
   function bootstrap(extra = {}) {
@@ -214,6 +216,28 @@ export function createApp({ root, config, logger = console, statusService, rende
     if (segments.length === 1 && segments[0] === 'status') {
       const map = await statusMap();
       sendHtml(res, render('status', { bootstrap: bootstrap(map ? { status: map } : {}) }), { head });
+      return;
+    }
+    if (segments[0] === 'docs') {
+      const prefix = config.basePath ?? '';
+      if (url.pathname === '/docs') {
+        res.writeHead(302, { ...SECURITY_HEADERS, Location: `${prefix}/docs/` });
+        res.end();
+        return;
+      }
+      const slug = segments.length === 1 ? 'index' : (segments.length === 2 ? segments[1] : null);
+      const doc = slug ? docs.read(slug) : null;
+      if (!doc) {
+        sendHtml(res, render('notFound', { bootstrap: bootstrap() }), { statusCode: 404, head });
+        return;
+      }
+      const nav = docs.list().map((item) => {
+        const current = item.slug === slug ? ' aria-current="page"' : '';
+        return `<a class="docs-nav__link" href="${prefix}/docs/${item.slug}/"${current}>${item.title}</a>`;
+      }).join('');
+      const content = `<div class="docs-layout"><nav class="docs-nav" aria-label="Документация">${nav}</nav>` +
+        `<article class="doc">${doc.html}</article></div>`;
+      sendHtml(res, render('docs', { bootstrap: bootstrap(), content, title: `${doc.title} · MCP Kit` }), { head });
       return;
     }
     if (segments.length === 2 && segments[0] === 'oauth2' && segments[1] === 'sign_in') {
