@@ -51,6 +51,11 @@ nginx вызывает Oathkeeper через `auth_request /oathkeeper-auth`; б
 | `Multfinite-MCPKit-portal` | портал (`scripts/start-portal.ps1`) |
 | `Multfinite-MCPKit-auth-autostart` | auth-стек (`auth\start-auth.ps1`, ждёт Docker) |
 | `Multfinite-MCPKit-global-host-autostart` | MCP Kit global-стек в Docker Desktop |
+| `Multfinite-MCPKit-local-bb9858754a6b3c03` | локальный MCP gateway Windows (`:13001`) |
 | `nginx-multfinite-r7` | nginx (`P:\nginx\start-nginx.ps1`) |
+| `tuna-r7-multfinite` | публичный туннель сайта `:12080` → `multfinite-r7.a.2na.am` |
+| `tuna-r7-opencode`, `tuna-r7-opencode-ensamble` | туннели OpenCode UI и доски Ensemble |
+| `tuna-r7-rdp`, `tuna-r7-planet-map` | туннели RDP и planet-map |
+| `MCPKit-NATSwitch-gateway` | адрес `192.168.100.1` на Hyper-V адаптере при старте |
 
-Docker Desktop сам стартует при входе (ключ автозапуска в реестре), а задачи ждут готовности Docker до 300 секунд.
+Туннели запускаются обёрткой `P:\scripts\start-tuna-tunnel.ps1`: при недоступности `api.tuna.am` (сеть/прокси ещё не поднялись после reboot) она повторяет запуск каждые 15 секунд, а watchdog задачи перезапускает саму обёртку каждые 5 минут. Docker Desktop сам стартует при входе (ключ автозапуска в реестре), а задачи ждут готовности Docker до 300 секунд.
