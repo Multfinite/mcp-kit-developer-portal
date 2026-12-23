@@ -18,6 +18,16 @@ export function serviceUrls(machine, service) {
   return { root: `${root}/`, mcp: `${root}/mcp` };
 }
 
+function errorReason(error) {
+  let current = error;
+  for (let depth = 0; current && depth < 5; depth += 1) {
+    if (current.name === 'TimeoutError') return 'timeout';
+    if (typeof current.code === 'string' && current.code) return current.code;
+    current = current.cause;
+  }
+  return error?.name ?? 'error';
+}
+
 /**
  * Probe one URL.
  * @returns {Promise<{state: 'up'|'down', httpStatus?: number, error?: string, latencyMs: number}>}
@@ -43,7 +53,6 @@ export async function probe(url, { timeoutMs = 4000, fetchImpl = globalThis.fetc
       latencyMs: Math.round(performance.now() - started),
     };
   } catch (error) {
-    const reason = error?.name === 'TimeoutError' ? 'timeout' : String(error?.cause?.code ?? error?.code ?? error?.name ?? 'error');
-    return { state: 'down', error: reason, latencyMs: Math.round(performance.now() - started) };
+    return { state: 'down', error: errorReason(error), latencyMs: Math.round(performance.now() - started) };
   }
 }

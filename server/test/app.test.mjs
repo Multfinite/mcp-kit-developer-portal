@@ -62,6 +62,7 @@ async function withApp({ statusService, config = baseConfig(), root: customRoot 
   try {
     return await run(base, root);
   } finally {
+    app.closeIdleConnections?.();
     await new Promise((resolve) => app.close(resolve));
     if (!customRoot) fs.rmSync(root, { recursive: true, force: true });
   }

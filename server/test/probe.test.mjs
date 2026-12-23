@@ -59,7 +59,7 @@ test('probe marks a refused connection as down', async () => {
 
   const result = await probe(`http://127.0.0.1:${port}/mcp`, { timeoutMs: 1000 });
   assert.equal(result.state, 'down');
-  assert.ok(result.error);
+  assert.equal(result.error, 'ECONNREFUSED');
 });
 
 test('probe times out on a silent server', async () => {

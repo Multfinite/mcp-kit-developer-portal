@@ -3,40 +3,72 @@
   "port": 8130,
   "probeTimeoutMs": 4000,
   "cacheTtlMs": 15000,
+  "basePath": "",
   "machines": [
     {
       "id": "host",
-      "address": "192.168.100.1:12080",
+      "address": "127.0.0.1:12080",
       "path": "host",
       "icon": "windows",
       "platform": "Windows · хост",
-      "desc": "Windows-хост разработчика: локальные MCP-серверы для файлов, git, браузера, заметок и IDE.",
+      "desc": "Windows-хост разработчика: локальные MCP-серверы и stdio-процессы OpenCode.",
       "services": [
-        { "id": "opencode", "mcp": false },
+        {
+          "mcp": false,
+          "id": "opencode"
+        },
         "desktop-commander",
-        "windows-mcp",
-        "filesystem",
-        "git",
-        "serena",
-        "codegraph",
-        "dbhub",
-        "markitdown",
         "everything-search",
-        "simple-files-vectorstore",
-        "playwright",
+        "filesystem",
+        "windows-mcp",
+        "git",
+        "codegraph",
         "codebase-memory-mcp",
+        "serena",
+        "playwright",
+        "dbhub",
+        "simple-files-vectorstore",
+        "markitdown",
         "obsidian",
         "yandex-music",
-        "vscode-as-mcp"
+        "vscode-as-mcp",
+        {
+          "mcp": false,
+          "desc": "Blender MCP: управление сценой Blender через bpy.",
+          "id": "blender",
+          "group": "service",
+          "type": "code"
+        },
+        {
+          "mcp": false,
+          "desc": "ViperMesh для Blender: сессии и детерминированные операции со сценой.",
+          "id": "vipermesh-blender",
+          "group": "service",
+          "type": "code"
+        },
+        {
+          "mcp": false,
+          "desc": "LLM-провайдер NanoGPT (локальный MCP-процесс).",
+          "id": "nanogpt",
+          "group": "service",
+          "type": "mcp"
+        },
+        {
+          "mcp": false,
+          "desc": "Почта: IMAP/SMTP по нескольким ящикам (локальный MCP).",
+          "id": "email",
+          "group": "service",
+          "type": "mcp"
+        }
       ]
     },
     {
       "id": "wsl-debian",
-      "address": "192.168.100.1:12080",
+      "address": "127.0.0.1:12080",
       "path": "wsl/debian",
       "icon": "terminal",
       "platform": "WSL2 · Debian",
-      "desc": "Docker-бэкенды в WSL Debian: графовая и векторная память, поиск, документация.",
+      "desc": "MCP-серверы, опубликованные nginx по пути /wsl/debian/ (Docker-бэкенды).",
       "services": [
         "cognee",
         "graphiti",
@@ -55,35 +87,26 @@
     },
     {
       "id": "workstation",
-      "address": "192.168.100.1:12080",
+      "address": "127.0.0.1:12080",
       "path": "workstation",
       "icon": "vm",
       "platform": "Hyper-V · виртуальная машина",
-      "desc": "Виртуальная машина Hyper-V с отдельным окружением и собственным набором локальных серверов.",
+      "desc": "Серверы виртуальной машины Workstation, опубликованные через nginx.",
       "services": [
         "desktop-commander",
-        "windows-mcp",
-        "filesystem",
-        "git",
-        "serena",
-        "codegraph",
-        "dbhub",
-        "markitdown",
         "everything-search",
-        "simple-files-vectorstore",
-        "playwright",
+        "filesystem",
+        "windows-mcp",
+        "git",
+        "codegraph",
         "codebase-memory-mcp",
+        "serena",
+        "playwright",
+        "dbhub",
+        "simple-files-vectorstore",
+        "markitdown",
         "obsidian"
       ]
-    },
-    {
-      "id": "global",
-      "address": "192.168.100.1:12080",
-      "path": "global",
-      "icon": "container",
-      "platform": "Docker · global-стенд",
-      "desc": "Общий Docker-стенд: сервисы памяти, документации и загрузки страниц для всех проектов.",
-      "services": ["cognee", "graphiti", "memory-bank-mcp", "gdrive", "sequentialthinking", "fetch", "context7"]
     }
   ]
 }

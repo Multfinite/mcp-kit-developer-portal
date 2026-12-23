@@ -1166,45 +1166,72 @@
 
   function initStatus() {
     var view = $('[data-view]');
-    var now = Date.now();
     var rows = ALL_SERVICES.map(function (s) {
-      var st = statusOf(s);
-      var mins = st === 'down' ? 14 + hash(s.id + s.machine.id) % 40 : 1 + hash(s.machine.id + s.id) % 9;
-      return { s: s, status: st, checked: st === 'unknown' ? null : now - mins * 60000, mins: mins };
+      return { s: s, status: statusOf(s), error: null, httpStatus: null, latencyMs: null, checked: null };
     });
-    var totals = { up: 0, down: 0, unknown: 0 };
-    rows.forEach(function (r) { totals[r.status]++; });
-
     var statusFilter = 'all';
     var machineFilter = 'all';
+    var live = { checkedAt: null, error: null, busy: false };
 
-    $('[data-stats]', view).innerHTML = [
-      ['', rows.length, 'Всего сервисов'],
-      ['up', totals.up, 'Работают'],
-      ['down', totals.down, 'Недоступны'],
-      ['unknown', totals.unknown, 'Не проверены']
-    ].map(function (t) {
-      return '<div class="stat-tile' + (t[0] ? ' stat-tile--' + t[0] : '') + '"><div class="stat-tile__value">' + t[1] +
-        '</div><div class="stat-tile__label"><span class="stat-tile__dot" aria-hidden="true"></span>' + t[2] + '</div></div>';
-    }).join('');
-
-    var machineSelect = $('[data-machine-filter]', view);
-    machineSelect.innerHTML = '<option value="all">Все машины</option>' + MACHINES.map(function (m) {
-      return '<option value="' + esc(m.id) + '">' + esc(m.id) + '</option>';
-    }).join('');
-
+    var statsBox = $('[data-stats]', view);
     var chipBox = $('[data-status-chips]', view);
-    chipBox.innerHTML = [['all', 'Все', rows.length], ['up', 'Работают', totals.up], ['down', 'Недоступны', totals.down], ['unknown', 'Не проверены', totals.unknown]]
-      .map(function (c) {
-        return '<button type="button" class="chip" data-status-chip="' + c[0] + '" aria-pressed="' + (c[0] === 'all') + '">' + c[1] +
-          '<span class="chip__count">' + c[2] + '</span></button>';
-      }).join('');
-
+    var machineSelect = $('[data-machine-filter]', view);
     var input = $('[data-filter-input]', view);
     var body = $('[data-status-body]', view);
     var tableCard = $('[data-table-card]', view);
     var empty = $('[data-empty]', view);
     var meta = $('[data-result-meta]', view);
+    var liveNote = $('[data-live-note]', view);
+    var refreshBtn = $('[data-refresh]', view);
+
+    machineSelect.innerHTML = '<option value="all">Все машины</option>' + MACHINES.map(function (m) {
+      return '<option value="' + esc(m.id) + '">' + esc(m.id) + '</option>';
+    }).join('');
+
+    function totals() {
+      var t = { up: 0, down: 0, unknown: 0 };
+      rows.forEach(function (r) { t[r.status] = (t[r.status] || 0) + 1; });
+      return t;
+    }
+
+    function renderStats() {
+      var t = totals();
+      statsBox.innerHTML = [
+        ['', rows.length, 'Всего сервисов'],
+        ['up', t.up, 'Работают'],
+        ['down', t.down, 'Недоступны'],
+        ['unknown', t.unknown, 'Не проверены']
+      ].map(function (item) {
+        return '<div class="stat-tile' + (item[0] ? ' stat-tile--' + item[0] : '') + '"><div class="stat-tile__value">' + item[1] +
+          '</div><div class="stat-tile__label"><span class="stat-tile__dot" aria-hidden="true"></span>' + item[2] + '</div></div>';
+      }).join('');
+    }
+
+    function renderChips() {
+      var t = totals();
+      chipBox.innerHTML = [['all', 'Все', rows.length], ['up', 'Работают', t.up], ['down', 'Недоступны', t.down], ['unknown', 'Не проверены', t.unknown]]
+        .map(function (c) {
+          return '<button type="button" class="chip" data-status-chip="' + c[0] + '" aria-pressed="' + (c[0] === statusFilter) + '">' + c[1] +
+            '<span class="chip__count">' + c[2] + '</span></button>';
+        }).join('');
+      $$('[data-status-chip]', chipBox).forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          statusFilter = chip.getAttribute('data-status-chip');
+          renderChips();
+          render();
+        });
+      });
+    }
+
+    function renderLive() {
+      if (!liveNote) return;
+      if (live.error) {
+        liveNote.innerHTML = '<strong>live-check:</strong> ошибка <code>' + esc(live.error) + '</code>';
+        return;
+      }
+      var when = live.checkedAt ? new Date(live.checkedAt).toLocaleTimeString('ru-RU') : '—';
+      liveNote.innerHTML = '<strong>live-check:</strong> обновлено ' + esc(when) + ' · опрос каждые 15 с';
+    }
 
     function render() {
       var tokens = tokenize(input.value);
@@ -1219,17 +1246,59 @@
       body.innerHTML = list.map(function (r) {
         var s = r.s;
         var t = TYPES[s.type] || TYPES.mcp;
-        var iso = r.checked ? new Date(r.checked).toISOString() : '';
         var time = r.checked
-          ? '<time datetime="' + iso + '" title="' + esc(new Date(r.checked).toLocaleString('ru-RU')) + '">' + esc(formatAgo(r.mins)) + '</time>'
+          ? '<time datetime="' + new Date(r.checked).toISOString() + '" title="' + esc(new Date(r.checked).toLocaleString('ru-RU')) + '">' +
+            esc(formatAgo(Math.max(0, Math.round((Date.now() - r.checked) / 60000)))) + '</time>'
           : '<span title="Проверка ещё не выполнялась">—</span>';
+        var error = r.error
+          ? '<code class="cell-path">' + esc(r.error) + '</code>'
+          : (r.httpStatus
+            ? '<span class="muted">HTTP ' + r.httpStatus + (r.latencyMs != null ? ' · ' + r.latencyMs + ' ms' : '') + '</span>'
+            : '<span class="muted">—</span>');
         return '<tr><td><div class="cell-service"><span class="tile tile--sm">' + icon(t.icon) + '</span><div>' +
           '<div class="cell-service__name"><a href="' + href('service', { service: s }) + '">' + esc(s.id) + '</a></div>' +
           '<div class="cell-service__sub">' + esc(s.machine.id) + '</div></div></div></td>' +
           '<td class="col-hide-sm"><span class="badge badge--mono">' + esc(s.machine.id) + '</span></td>' +
           '<td class="col-hide-sm"><code class="cell-path">' + esc(s.mcpPath || s.rootPath) + '</code></td>' +
-          '<td>' + statusBadge(r.status) + '</td><td class="cell-time">' + time + '</td></tr>';
+          '<td>' + statusBadge(r.status) + '</td>' +
+          '<td class="cell-time">' + error + '</td>' +
+          '<td class="cell-time">' + time + '</td></tr>';
       }).join('');
+    }
+
+    function applyStatus(payload) {
+      var byId = {};
+      (payload.services || []).forEach(function (svc) { byId[svc.id] = svc; });
+      rows.forEach(function (r) {
+        var svc = byId[r.s.machine.id + '/' + r.s.id];
+        if (!svc) {
+          r.status = 'unknown'; r.error = null; r.httpStatus = null; r.latencyMs = null; r.checked = null;
+          return;
+        }
+        r.status = svc.state === 'up' ? 'up' : (svc.state === 'down' ? 'down' : 'unknown');
+        r.error = svc.error || null;
+        r.httpStatus = typeof svc.httpStatus === 'number' ? svc.httpStatus : null;
+        r.latencyMs = typeof svc.latencyMs === 'number' ? svc.latencyMs : null;
+        r.checked = svc.checkedAt ? Date.parse(svc.checkedAt) : null;
+      });
+      live.checkedAt = payload.checkedAt ? Date.parse(payload.checkedAt) : Date.now();
+      live.error = null;
+      renderStats();
+      renderChips();
+      renderLive();
+      render();
+    }
+
+    function checkLive(force) {
+      if (!BOOTSTRAP) { live.error = 'демо-режим: live-check доступен только с бэкендом'; renderLive(); return; }
+      if (live.busy) return;
+      live.busy = true;
+      if (refreshBtn) refreshBtn.setAttribute('aria-busy', 'true');
+      fetch(ROOT + 'api/status' + (force ? '?refresh=1' : ''), { headers: { accept: 'application/json' } })
+        .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then(applyStatus)
+        .catch(function (err) { live.error = (err && err.message) || String(err); renderLive(); })
+        .then(function () { live.busy = false; if (refreshBtn) refreshBtn.removeAttribute('aria-busy'); });
     }
 
     input.addEventListener('input', render);
@@ -1238,22 +1307,19 @@
     });
     $('[data-filter-form]', view).addEventListener('submit', function (e) { e.preventDefault(); });
     machineSelect.addEventListener('change', function () { machineFilter = machineSelect.value; render(); });
-    $$('[data-status-chip]', chipBox).forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        statusFilter = chip.getAttribute('data-status-chip');
-        $$('[data-status-chip]', chipBox).forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
-        render();
-      });
-    });
     $('[data-filter-reset]', view).addEventListener('click', function () {
       input.value = ''; machineSelect.value = 'all'; machineFilter = 'all'; statusFilter = 'all';
-      $$('[data-status-chip]', chipBox).forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-status-chip') === 'all')); });
+      renderChips();
       render();
     });
-    $('[data-refresh]', view).addEventListener('click', function () {
-      toast('Демо: реальные проверки не выполняются');
-    });
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { checkLive(true); });
+
+    renderStats();
+    renderChips();
+    renderLive();
     render();
+    checkLive(false);
+    setInterval(function () { if (!document.hidden) checkLive(false); }, 15000);
   }
 
   /* ---- Auth error ------------------------------------------------------ */
