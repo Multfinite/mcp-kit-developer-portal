@@ -155,17 +155,17 @@ export function createApp({ root, config, logger = console, statusService, rende
       return;
     }
 
-    if (url.pathname === '/api/health') {
+    if (url.pathname === '/portal/api/health') {
       sendJson(res, 200, { status: 'ok', uptimeSec: Math.round(process.uptime()), now: new Date().toISOString() }, { head });
       return;
     }
 
-    if (url.pathname === '/api/catalog') {
+    if (url.pathname === '/portal/api/catalog') {
       sendJson(res, 200, { machines, basePath: config.basePath ?? '' }, { head });
       return;
     }
 
-    if (url.pathname === '/api/status') {
+    if (url.pathname === '/portal/api/status') {
       try {
         const payload = await status.get({ refresh: url.searchParams.get('refresh') === '1' });
         sendJson(res, 200, payload, { head });
@@ -176,7 +176,7 @@ export function createApp({ root, config, logger = console, statusService, rende
       return;
     }
 
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/portal/api/')) {
       sendJson(res, 404, { error: 'not_found' }, { head });
       return;
     }
@@ -268,3 +268,4 @@ export function createApp({ root, config, logger = console, statusService, rende
     });
   });
 }
+

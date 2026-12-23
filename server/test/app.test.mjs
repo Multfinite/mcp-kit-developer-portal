@@ -166,14 +166,14 @@ test('does not serve files outside public/', async () => {
 
 test('returns JSON health and catalog information', async () => {
   await withApp({}, async (base) => {
-    const health = await fetch(`${base}/api/health`);
+    const health = await fetch(`${base}/portal/api/health`);
     assert.equal(health.status, 200);
     assert.equal(health.headers.get('cache-control'), 'no-store');
     const healthBody = await health.json();
     assert.equal(healthBody.status, 'ok');
     assert.ok(!Number.isNaN(Date.parse(healthBody.now)));
 
-    const catalog = await (await fetch(`${base}/api/catalog`)).json();
+    const catalog = await (await fetch(`${base}/portal/api/catalog`)).json();
     assert.equal(catalog.machines[0].id, 'host');
     assert.equal(catalog.machines[0].services[0].id, 'git');
   });
@@ -186,7 +186,7 @@ test('serves status from the injected status service', async () => {
     },
   };
   await withApp({ statusService }, async (base) => {
-    const response = await fetch(`${base}/api/status?refresh=1`);
+    const response = await fetch(`${base}/portal/api/status?refresh=1`);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.refreshRequested, true);
@@ -197,7 +197,7 @@ test('serves status from the injected status service', async () => {
 test('maps status service failures to 502', async () => {
   const statusService = { async get() { throw new Error('boom'); } };
   await withApp({ statusService }, async (base) => {
-    const response = await fetch(`${base}/api/status`);
+    const response = await fetch(`${base}/portal/api/status`);
     assert.equal(response.status, 502);
     assert.deepEqual(await response.json(), { error: 'probe_failed' });
   });
@@ -205,7 +205,7 @@ test('maps status service failures to 502', async () => {
 
 test('returns JSON 404 for unknown API routes', async () => {
   await withApp({}, async (base) => {
-    const response = await fetch(`${base}/api/unknown`);
+    const response = await fetch(`${base}/portal/api/unknown`);
     assert.equal(response.status, 404);
     assert.deepEqual(await response.json(), { error: 'not_found' });
   });
@@ -213,7 +213,7 @@ test('returns JSON 404 for unknown API routes', async () => {
 
 test('rejects non-GET methods with 405', async () => {
   await withApp({}, async (base) => {
-    const response = await fetch(`${base}/api/health`, { method: 'POST' });
+    const response = await fetch(`${base}/portal/api/health`, { method: 'POST' });
     assert.equal(response.status, 405);
     assert.equal(response.headers.get('allow'), 'GET, HEAD');
   });
@@ -237,3 +237,4 @@ test('answers conditional requests with 304', async () => {
     assert.equal(second.status, 304);
   });
 });
+

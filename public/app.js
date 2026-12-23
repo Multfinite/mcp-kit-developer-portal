@@ -249,6 +249,18 @@
 
   function encode(v) { return encodeURIComponent(v); }
 
+  /** Адрес стенда глазами зрителя: через reverse proxy не показываем loopback. */
+  function addressOf(machine) {
+    if (/^https?:$/.test(window.location.protocol)) return window.location.host;
+    return machine.address;
+  }
+
+  /** Origin для ссылок на сервисы: тот же сайт, если открыт по HTTP(S). */
+  function siteOrigin(machine) {
+    if (/^https?:$/.test(window.location.protocol)) return window.location.origin;
+    return 'http://' + machine.address;
+  }
+
   /** Префикс до корня сайта ('' | '../' | '../../') — по пути до app.js */
   var ROOT = (function () {
     var fromAttr = document.documentElement.getAttribute('data-root');
@@ -281,8 +293,8 @@
       // s.url points at an externally served UI (another origin or port).
       s.rootPath = s.url || mountPath;
       s.mcpPath = s.mcp ? mountPath + 'mcp' : null;
-      s.rootUrl = s.url || ('http://' + machine.address + mountPath);
-      s.mcpUrl = s.mcp ? ('http://' + machine.address + s.mcpPath) : null;
+      s.rootUrl = s.url ? new URL(s.url, siteOrigin(machine) + '/').href : (siteOrigin(machine) + mountPath);
+      s.mcpUrl = s.mcp ? (siteOrigin(machine) + s.mcpPath) : null;
       s.search = norm([s.id, s.type, type.label, machine.id, mountPath].join(' '));
       return s;
     });
@@ -471,7 +483,7 @@
       '<h3 class="machine-card__title"><a class="stretched" href="' + href('machine', { machine: m }) + '">' + esc(m.id) + '</a></h3>' +
       '<p class="machine-card__platform">' + esc(m.platform) + '</p></div></div>' +
       '<p class="machine-card__desc">' + esc(m.desc) + '</p>' +
-      '<div class="machine-card__meta"><span class="tag" title="Адрес">' + esc(m.address) + '</span>' +
+      '<div class="machine-card__meta"><span class="tag" title="Адрес">' + esc(addressOf(m)) + '</span>' +
       '<span class="tag" title="Базовый путь">/' + esc(m.path) + '/</span></div>' +
       '<div class="machine-card__foot"><span class="machine-card__count"><strong>' + n + '</strong> ' + plural(n, WORDS.service) + '</span>' +
       '<span class="machine-card__cta">Открыть ' + icon('arrow-right') + '</span></div></article>';
@@ -936,7 +948,7 @@
         badges: '<a class="badge badge--unknown badge--lg" href="' + href('status') + '" title="Открыть страницу статуса">' + icon('help') + 'Статус: не проверен</a>' +
           '<span class="badge badge--lg">' + esc(m.platform) + '</span>',
         meta: '<dl class="page-meta">' +
-          '<div class="page-meta__item"><dt class="page-meta__label">Адрес</dt><dd><code class="tag">' + esc(m.address) + '</code></dd><dd>' + copyBtn(m.address, 'Копировать адрес ' + m.address) + '</dd></div>' +
+          '<div class="page-meta__item"><dt class="page-meta__label">Адрес</dt><dd><code class="tag">' + esc(addressOf(m)) + '</code></dd><dd>' + copyBtn(addressOf(m), 'Копировать адрес ' + addressOf(m)) + '</dd></div>' +
           '<div class="page-meta__item"><dt class="page-meta__label">Базовый путь</dt><dd><code class="tag">/' + esc(m.path) + '/</code></dd></div>' +
           '<div class="page-meta__item"><dt class="page-meta__label">Сервисов</dt><dd><strong class="mono">' + n + '</strong></dd></div></dl>'
       }) +
@@ -1059,7 +1071,7 @@
       (s.mcp ? kvRow('Путь MCP', pathValue(s.mcpPath, s.mcpUrl, 'Копировать MCP URL')) : '') +
       kvRow('Транспорт', esc(s.mcp ? s.transport : 'HTTP (веб-страница)')) +
       kvRow('Авторизация', esc(s.auth)) +
-      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(m.address) + '</span>') +
+      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
       kvRow('Владелец', esc(s.owner)) +
       kvRow('Также на', othersHtml) +
       '</tbody></table></div></section>';
@@ -1117,15 +1129,15 @@
         }) +
         '<div class="service-layout"><section class="panel" aria-labelledby="addr-title"><h2 class="panel__title" id="addr-title">' + icon('external') + 'Адрес страницы</h2>' +
         '<p class="panel__hint">Страница веб-интерфейса, а не MCP endpoint.</p>' +
-        '<span class="field-label">URL</span>' + copyField('http://' + m.address + path, 'Копировать URL страницы') +
+        '<span class="field-label">URL</span>' + copyField(siteOrigin(m) + path, 'Копировать URL страницы') +
         (siblings.length ? '<h3 class="panel__title u-mt-28">Другие страницы ' + esc(s.id) + '</h3><div class="panel__body"><div class="grid">' +
           siblings.map(function (c) { return childCard(s, c); }).join('') + '</div></div>' : '') + '</section>' +
         '<section class="panel" aria-labelledby="details-title"><h2 class="panel__title" id="details-title">' + icon('layout') + 'Детали</h2><div class="panel__body">' +
         '<table class="kv"><caption class="sr-only">Параметры страницы</caption><tbody>' +
-        kvRow('Путь', pathValue(path, 'http://' + m.address + path, 'Копировать URL')) +
+        kvRow('Путь', pathValue(path, siteOrigin(m) + path, 'Копировать URL')) +
         kvRow('Родитель', '<a href="' + href('service', { service: s }) + '"><code>' + esc(s.id) + '</code></a>') +
         kvRow('Авторизация', esc(s.auth)) +
-        kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(m.address) + '</span>') +
+        kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
         '</tbody></table></div></section></div>' + back;
       return;
     }
@@ -1147,7 +1159,7 @@
       kvRow('Транспорт', 'HTTP (веб-интерфейс)') +
       kvRow('MCP endpoint', '<span class="muted">не предусмотрен</span>') +
       kvRow('Авторизация', esc(s.auth)) +
-      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(m.address) + '</span>') +
+      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
       kvRow('Владелец', esc(s.owner)) +
       '</tbody></table></div></section></div>' + back;
   }
@@ -1297,7 +1309,7 @@
       if (live.busy) return;
       live.busy = true;
       if (refreshBtn) refreshBtn.setAttribute('aria-busy', 'true');
-      fetch(ROOT + 'api/status' + (force ? '?refresh=1' : ''), { headers: { accept: 'application/json' } })
+      fetch(ROOT + 'portal/api/status' + (force ? '?refresh=1' : ''), { headers: { accept: 'application/json' } })
         .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(applyStatus)
         .catch(function (err) { live.error = (err && err.message) || String(err); renderLive(); })
@@ -1421,3 +1433,5 @@
 
   ready(boot);
 })();
+
+

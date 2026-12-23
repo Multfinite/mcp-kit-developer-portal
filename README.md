@@ -64,10 +64,10 @@ npm test    # node --test server/test
 
 | Метод и путь | Ответ |
 | --- | --- |
-| `GET /api/health` | `{ "status": "ok", "uptimeSec": 12, "now": "…" }` |
-| `GET /api/catalog` | Машины и сервисы из конфига + текущий `basePath` |
-| `GET /api/status` | Статус каждого MCP endpoint: `state` (`up`/`down`), `httpStatus` или `error`, `latencyMs`, `checkedAt`, `summary`, `cached` |
-| `GET /api/status?refresh=1` | Принудительный опрос вне кэша |
+| `GET /portal/api/health` | `{ "status": "ok", "uptimeSec": 12, "now": "…" }` |
+| `GET /portal/api/catalog` | Машины и сервисы из конфига + текущий `basePath` |
+| `GET /portal/api/status` | Статус каждого MCP endpoint: `state` (`up`/`down`), `httpStatus` или `error`, `latencyMs`, `checkedAt`, `summary`, `cached` |
+| `GET /portal/api/status?refresh=1` | Принудительный опрос вне кэша |
 
 ## Конфигурация
 
@@ -221,9 +221,10 @@ OpenCode web UI и доска Ensemble вынесены с основного с
 ## Демо-данные
 
 Статусы (`DEMO_STATUS`), сниппеты подключения и время проверок в статической галерее —
-показные. На сгенерированных страницах статус приходит из `/api/status`, а список
+показные. На сгенерированных страницах статус приходит из `/portal/api/status`, а список
 машин и сервисов — из `server.config.json`. Токены и секреты на сайте не хранятся.
 
 ## Лицензия
 
 MIT.
+
