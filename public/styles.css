@@ -421,9 +421,9 @@ mark {
 
 .site-header__inner {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 14px;
   min-height: var(--header-h);
   padding-block: 8px;
 }
@@ -461,10 +461,15 @@ mark {
 
 .site-nav {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 2px;
   margin-left: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.site-nav::-webkit-scrollbar { display: none; }
 
 .site-nav__link {
   padding: 5px 10px;
@@ -472,6 +477,8 @@ mark {
   color: var(--text-muted);
   font-size: 0.875rem;
   font-weight: 550;
+  white-space: nowrap;
+  line-height: 1.5;
 }
 .site-nav__link--mono { font-family: var(--font-mono); font-size: 0.8125rem; }
 .site-nav__link:hover {
@@ -489,13 +496,16 @@ mark {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 @media (max-width: 719px) {
+  .site-header__inner { flex-wrap: wrap; }
   .site-nav {
     order: 3;
     width: 100%;
-    margin-left: -10px;
+    margin-left: 0;
+    padding-bottom: 2px;
   }
   .brand__tag { display: none; }
 }

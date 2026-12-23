@@ -64,7 +64,7 @@
       ]
     },
     {
-      "id": "wsl-debian",
+      "id": "host-docker",
       "address": "127.0.0.1:12080",
       "path": "wsl/debian",
       "icon": "terminal",
@@ -84,7 +84,8 @@
         "neo4j-global",
         "qdrant-global",
         "playwright"
-      ]
+      ],
+      "title": "Host Docker"
     },
     {
       "id": "workstation",
@@ -111,4 +112,3 @@
     }
   ]
 }
-

@@ -124,7 +124,7 @@
       ]
     },
     {
-      id: 'wsl-debian', icon: 'terminal', platform: 'WSL2 · Debian', address: '192.168.100.10', path: 'wsl/debian',
+      id: 'host-docker', title: 'Host Docker', icon: 'terminal', platform: 'Docker Desktop · хост', address: '192.168.100.10', path: 'wsl/debian',
       desc: 'Docker-бэкенды в WSL Debian: графовая и векторная память, поиск, документация.',
       services: [
         'cognee', 'graphiti', 'memory-bank-mcp', 'gdrive', 'sequentialthinking', 'duckduckgo', 'fetch', 'io-draw',
@@ -158,8 +158,8 @@
   /** Каталог шаблонов (галерея на главной) */
   var TEMPLATES = [
     { file: 'index.html', title: 'Главная', icon: 'home' },
-    { file: 'machine.html', query: '?m=wsl-debian', title: 'Страница машины', icon: 'server' },
-    { file: 'service.html', query: '?m=wsl-debian&s=cognee', title: 'Страница сервиса', icon: 'mcp' },
+    { file: 'machine.html', query: '?m=host-docker', title: 'Страница машины', icon: 'server' },
+    { file: 'service.html', query: '?m=host-docker&s=cognee', title: 'Страница сервиса', icon: 'mcp' },
     { file: 'service-nested.html', query: '?m=host&s=opencode', title: 'Вложенный сервис', icon: 'layout' },
     { file: 'status.html', title: 'Статус сервисов', icon: 'activity' },
     { file: 'auth-signin.html', title: 'Вход (SSO)', icon: 'lock' },
@@ -173,11 +173,11 @@
 
   /** Демо-статусы для /status/ (ключ: «машина/сервис»; по умолчанию — up) */
   var DEMO_STATUS = {
-    'wsl-debian/io-draw': 'down',
+    'host-docker/io-draw': 'down',
     'workstation/obsidian': 'down',
     'host/yandex-music': 'unknown',
     'host/vscode-as-mcp': 'unknown',
-    'wsl-debian/mcp-compass': 'unknown',
+    'host-docker/mcp-compass': 'unknown',
     'global/gdrive': 'unknown'
   };
 
@@ -248,6 +248,9 @@
   }
 
   function encode(v) { return encodeURIComponent(v); }
+
+  /** Подпись машины: title из конфига, иначе id. */
+  function machineLabel(machine) { return machine.title || machine.id; }
 
   /** Адрес стенда глазами зрителя: через reverse proxy не показываем loopback. */
   function addressOf(machine) {
@@ -558,7 +561,7 @@
     var n = m.items.length;
     return '<article class="card card--interactive machine-card">' +
       '<div class="machine-card__head"><span class="tile">' + icon(m.icon, 'icon--lg') + '</span><div>' +
-      '<h3 class="machine-card__title"><a class="stretched" href="' + href('machine', { machine: m }) + '">' + esc(m.id) + '</a></h3>' +
+      '<h3 class="machine-card__title"><a class="stretched" href="' + href('machine', { machine: m }) + '">' + esc(machineLabel(m)) + '</a></h3>' +
       '<p class="machine-card__platform">' + esc(m.platform) + '</p></div></div>' +
       '<p class="machine-card__desc">' + esc(m.desc) + '</p>' +
       '<div class="machine-card__meta"><span class="tag" title="Адрес">' + esc(addressOf(m)) + '</span>' +
@@ -872,7 +875,7 @@
     if (header) {
       var links = MACHINES.map(function (m) {
         var current = ctx.machine === m.id ? (page === 'machine' ? ' aria-current="page"' : ' aria-current="true"') : '';
-        return '<a class="site-nav__link site-nav__link--mono" href="' + href('machine', { machine: m }) + '"' + current + '>' + esc(m.id) + '</a>';
+        return '<a class="site-nav__link site-nav__link--mono" href="' + href('machine', { machine: m }) + '"' + current + '>' + esc(machineLabel(m)) + '</a>';
       }).join('');
       links += '<a class="site-nav__link" href="' + href('status') + '"' + (page === 'status' ? ' aria-current="page"' : '') + '>Статус</a>';
       links += '<a class="site-nav__link" href="' + href('docs') + '"' + (page === 'docs' ? ' aria-current="page"' : '') + '>Документация</a>';
@@ -1001,7 +1004,7 @@
     if (!m) {
       return missingView(view, 'Машина не найдена', 'Машина «' + esc(ctx.machine || '—') + '» не описана в app.js.');
     }
-    document.title = m.id + ' · MCP Kit';
+    document.title = machineLabel(m) + ' · MCP Kit';
 
     // Типы, которые есть на машине (для фильтра-чипов)
     var counts = {};
@@ -1023,9 +1026,9 @@
     }).join('');
 
     var n = m.items.length;
-    view.innerHTML = breadcrumbs([{ label: 'MCP Kit', href: href('home') }, { label: m.id, mono: true }]) +
+    view.innerHTML = breadcrumbs([{ label: 'MCP Kit', href: href('home') }, { label: machineLabel(m), mono: true }]) +
       pageHead({
-        icon: m.icon, title: m.id, lead: m.desc,
+        icon: m.icon, title: machineLabel(m), lead: m.desc,
         badges: '<span class="badge badge--unknown badge--lg" data-status-slot="machine:' + esc(m.id) + '" title="Live-статус ещё не проверен">' + icon('help') + 'Статус: проверяется…</span>' +
           '<span class="badge badge--lg">' + esc(m.platform) + '</span>',
         meta: '<dl class="page-meta">' +
@@ -1123,12 +1126,12 @@
     var m = found.m, s = found.s;
 
     if (s.children && CONFIG.linkMode === 'query') { window.location.replace(href('service', { service: s })); return; }
-    document.title = s.id + ' · ' + m.id + ' · MCP Kit';
+    document.title = s.id + ' · ' + machineLabel(m) + ' · MCP Kit';
 
     var others = ALL_SERVICES.filter(function (x) { return x.id === s.id && x.machine !== m; });
     var othersHtml = others.length
       ? '<div class="kv__value">' + others.map(function (x) {
-        return '<a class="badge badge--mono" href="' + href('service', { service: x }) + '">' + esc(x.machine.id) + '</a>';
+        return '<a class="badge badge--mono" href="' + href('service', { service: x }) + '">' + esc(machineLabel(x.machine)) + '</a>';
       }).join('') + '</div>'
       : '<span class="muted">только на этой машине</span>';
 
@@ -1152,7 +1155,7 @@
       (s.mcp ? kvRow('Путь MCP', pathValue(s.mcpPath, s.mcpUrl, 'Копировать MCP URL')) : '') +
       kvRow('Транспорт', esc(s.mcp ? s.transport : 'HTTP (веб-страница)')) +
       kvRow('Авторизация', esc(s.auth)) +
-      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
+      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(machineLabel(m)) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
       kvRow('Владелец', esc(s.owner)) +
       kvRow('Также на', othersHtml) +
       '</tbody></table></div></section>';
@@ -1165,11 +1168,11 @@
       pageHead({
         icon: (TYPES[s.type] || TYPES.mcp).icon, title: s.id, lead: s.desc,
         badges: typeBadge(s.type, true).replace('class="badge"', 'class="badge badge--accent badge--lg"') +
-          '<span class="badge badge--mono badge--lg">' + esc(m.id) + '</span>' + (s.mcp ? statusSlot(m.id + '/' + s.id) : '')
+          '<span class="badge badge--mono badge--lg">' + esc(machineLabel(m)) + '</span>' + (s.mcp ? statusSlot(m.id + '/' + s.id) : '')
       }) +
       '<div class="service-layout">' + connect + details + '</div>' +
       '<p class="u-mt-28"><a class="back-link" href="' + href('machine', { machine: m }) + '">' + icon('arrow-left') +
-      'Назад к <code>' + esc(m.id) + '</code></a></p>';
+      'Назад к <code>' + esc(machineLabel(m)) + '</code></a></p>';
 
     initTabs(view);
   }
@@ -1192,7 +1195,7 @@
       return missingView(view, 'Страница не найдена', 'У сервиса <code>' + esc(s.id) + '</code> нет подстраницы «' + esc(ctx.child) + '».');
     }
 
-    var machineCrumb = { label: m.id, href: href('machine', { machine: m }), mono: true };
+    var machineCrumb = { label: machineLabel(m), href: href('machine', { machine: m }), mono: true };
     var back = '<p class="u-mt-28"><a class="back-link" href="' + (child ? href('service', { service: s }) : href('machine', { machine: m })) + '">' +
       icon('arrow-left') + 'Назад к <code>' + esc(child ? s.id : m.id) + '</code></a></p>';
 
@@ -1218,18 +1221,18 @@
         kvRow('Путь', pathValue(path, siteOrigin(m) + path, 'Копировать URL')) +
         kvRow('Родитель', '<a href="' + href('service', { service: s }) + '"><code>' + esc(s.id) + '</code></a>') +
         kvRow('Авторизация', esc(s.auth)) +
-        kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
+        kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(machineLabel(m)) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
         '</tbody></table></div></section></div>' + back;
       return;
     }
 
-    document.title = s.id + ' · ' + m.id + ' · MCP Kit';
+    document.title = s.id + ' · ' + machineLabel(m) + ' · MCP Kit';
     var n = s.children.length;
     view.innerHTML = breadcrumbs([{ label: 'MCP Kit', href: href('home') }, machineCrumb, { label: s.id, mono: true }]) +
       pageHead({
         icon: (TYPES[s.type] || TYPES.mcp).icon, title: s.id, lead: s.desc,
         badges: typeBadge(s.type, true).replace('class="badge"', 'class="badge badge--accent badge--lg"') +
-          '<span class="badge badge--mono badge--lg">' + esc(m.id) + '</span>'
+          '<span class="badge badge--mono badge--lg">' + esc(machineLabel(m)) + '</span>'
       }) +
       '<section class="section u-mt-36" aria-labelledby="children-title"><div class="section__head"><h2 class="section__title" id="children-title">Подстраницы</h2>' +
       '<span class="section__hint">' + n + ' ' + plural(n, ['страница', 'страницы', 'страниц']) + '</span></div>' +
@@ -1240,7 +1243,7 @@
       kvRow('Транспорт', 'HTTP (веб-интерфейс)') +
       kvRow('MCP endpoint', '<span class="muted">не предусмотрен</span>') +
       kvRow('Авторизация', esc(s.auth)) +
-      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(m.id) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
+      kvRow('Машина', '<a href="' + href('machine', { machine: m }) + '"><code>' + esc(machineLabel(m)) + '</code></a> <span class="muted">· ' + esc(addressOf(m)) + '</span>') +
       kvRow('Владелец', esc(s.owner)) +
       '</tbody></table></div></section></div>' + back;
   }
@@ -1281,7 +1284,7 @@
     var refreshBtn = $('[data-refresh]', view);
 
     machineSelect.innerHTML = '<option value="all">Все машины</option>' + MACHINES.map(function (m) {
-      return '<option value="' + esc(m.id) + '">' + esc(m.id) + '</option>';
+      return '<option value="' + esc(m.id) + '">' + esc(machineLabel(m)) + '</option>';
     }).join('');
 
     function totals() {
@@ -1353,8 +1356,8 @@
             : '<span class="muted">—</span>');
         return '<tr><td><div class="cell-service"><span class="tile tile--sm">' + icon(t.icon) + '</span><div>' +
           '<div class="cell-service__name"><a href="' + href('service', { service: s }) + '">' + esc(s.id) + '</a></div>' +
-          '<div class="cell-service__sub">' + esc(s.machine.id) + '</div></div></div></td>' +
-          '<td class="col-hide-sm"><span class="badge badge--mono">' + esc(s.machine.id) + '</span></td>' +
+          '<div class="cell-service__sub">' + esc(machineLabel(s.machine)) + '</div></div></div></td>' +
+          '<td class="col-hide-sm"><span class="badge badge--mono">' + esc(machineLabel(s.machine)) + '</span></td>' +
           '<td class="col-hide-sm"><code class="cell-path">' + esc(s.mcpPath || s.rootPath) + '</code></td>' +
           '<td>' + statusBadge(r.status) + '</td>' +
           '<td class="cell-time">' + error + '</td>' +
@@ -1515,6 +1518,8 @@
 
   ready(boot);
 })();
+
+
 
 
 
