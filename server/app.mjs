@@ -141,19 +141,65 @@ export function createApp({ root, config, logger = console, statusService, rende
     fs.createReadStream(realFile).on('error', () => res.destroy()).pipe(res);
   }
 
+  /**
+   * Proxy /doctor/<rest> to the Doctor web trigger (P:\scripts\doctor-web.py,
+   * 127.0.0.1:19090), stripping the /doctor prefix like the nginx location.
+   */
+  function proxyDoctor(req, res, targetPath, head) {
+    return new Promise((resolve, reject) => {
+      const upstream = http.request({
+        host: '127.0.0.1',
+        port: 19090,
+        path: targetPath,
+        method: req.method,
+        headers: { ...req.headers, host: 'doctor-web' },
+      }, (upstreamRes) => {
+        res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
+        if (!head) upstreamRes.pipe(res);
+        upstreamRes.on('end', resolve);
+        upstreamRes.on('error', reject);
+      });
+      upstream.on('error', reject);
+      req.pipe(upstream);
+    });
+  }
+
   async function handle(req, res) {
     const head = req.method === 'HEAD';
-    if (req.method !== 'GET' && !head) {
-      res.writeHead(405, { ...SECURITY_HEADERS, Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Method Not Allowed\n');
-      return;
-    }
 
     let url;
     try {
       url = new URL(req.url, 'http://portal.local');
     } catch {
       sendJson(res, 400, { error: 'bad_request' }, { head });
+      return;
+    }
+
+    // Doctor web trigger: /doctor/<rest> -> /<rest> on the doctor web (127.0.0.1:19090).
+    if (url.pathname === '/doctor' || url.pathname.startsWith('/doctor/')) {
+      let targetPath;
+      if (url.pathname.startsWith('/doctor/')) {
+        const rest = url.pathname.slice('/doctor/'.length);
+        targetPath = rest ? '/' + rest : '/';
+      } else {
+        targetPath = '/';
+      }
+      targetPath += url.search;
+      proxyDoctor(req, res, targetPath, head).catch((error) => {
+        logger?.error?.(`doctor proxy failed: ${error?.stack ?? error}`);
+        if (!res.headersSent) {
+          res.writeHead(502, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('doctor upstream unavailable\n');
+        } else {
+          res.destroy();
+        }
+      });
+      return;
+    }
+
+    if (req.method !== 'GET' && !head) {
+      res.writeHead(405, { ...SECURITY_HEADERS, Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Method Not Allowed\n');
       return;
     }
 
