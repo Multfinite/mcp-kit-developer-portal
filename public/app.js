@@ -149,8 +149,8 @@
 
   /** Быстрые ссылки на главной */
   var QUICK_LINKS = [
-    { title: 'OpenCode', desc: 'Веб-интерфейс ИИ-агента', icon: 'code', path: '/host/opencode/', to: { machine: 'host', service: 'opencode' } },
-    { title: 'Доска Ensemble', desc: 'Канбан задач и агентов', icon: 'board', path: '/host/opencode/ensamble/', to: { machine: 'host', service: 'opencode', child: 'ensamble' } },
+    { title: 'OpenCode', desc: 'Веб-интерфейс ИИ-агента', icon: 'code', url: 'http://127.0.0.1:12082/', path: 'http://127.0.0.1:12082/', to: { machine: 'host', service: 'opencode' } },
+    { title: 'Доска Ensemble', desc: 'Канбан задач и агентов', icon: 'board', url: 'http://127.0.0.1:12082/ensamble/', path: 'http://127.0.0.1:12082/ensamble/', to: { machine: 'host', service: 'opencode', child: 'ensamble' } },
     { title: 'OIDC', desc: 'Провайдер аутентификации', icon: 'key', path: '/oidc/', to: { page: 'oidc' } },
     { title: 'OAuth2', desc: 'Прокси авторизации (SSO)', icon: 'shield', path: '/oauth2/', to: { page: 'signin' } }
   ];
@@ -277,11 +277,13 @@
       var s = Object.assign({}, SERVICE_DEFAULTS, CATALOG[e.id] || {}, e);
       var type = TYPES[s.type] || TYPES.mcp;
       s.machine = machine;
-      s.rootPath = '/' + machine.path + '/' + s.id + '/';
-      s.mcpPath = s.mcp ? s.rootPath + 'mcp' : null;
-      s.rootUrl = 'http://' + machine.address + s.rootPath;
-      s.mcpUrl = s.mcp ? 'http://' + machine.address + s.mcpPath : null;
-      s.search = norm([s.id, s.type, type.label, machine.id, s.rootPath].join(' '));
+      var mountPath = '/' + machine.path + '/' + s.id + '/';
+      // s.url points at an externally served UI (another origin or port).
+      s.rootPath = s.url || mountPath;
+      s.mcpPath = s.mcp ? mountPath + 'mcp' : null;
+      s.rootUrl = s.url || ('http://' + machine.address + mountPath);
+      s.mcpUrl = s.mcp ? ('http://' + machine.address + s.mcpPath) : null;
+      s.search = norm([s.id, s.type, type.label, machine.id, mountPath].join(' '));
       return s;
     });
   });
@@ -330,6 +332,7 @@
   }
 
   function quickHref(q) {
+    if (q.url) return q.url;
     if (!q.to.machine) return href(q.to.page);
     var m = findMachine(q.to.machine);
     var s = findService(m, q.to.service);

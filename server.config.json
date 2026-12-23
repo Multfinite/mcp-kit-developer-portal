@@ -15,7 +15,8 @@
       "services": [
         {
           "mcp": false,
-          "id": "opencode"
+          "id": "opencode",
+          "url": "http://127.0.0.1:12082/"
         },
         "desktop-commander",
         "everything-search",

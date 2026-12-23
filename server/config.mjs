@@ -14,6 +14,7 @@ const DEFAULTS = Object.freeze({
 
 const MACHINE_TEXT_FIELDS = ['title', 'platform', 'desc', 'icon'];
 const SERVICE_TEXT_FIELDS = ['type', 'group', 'desc', 'title'];
+const SERVICE_URL_FIELDS = ['url'];
 
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -114,6 +115,13 @@ export function normalizeConfig(input) {
       for (const field of SERVICE_TEXT_FIELDS) {
         if (entry[field] === undefined) continue;
         if (typeof entry[field] !== 'string' || entry[field] === '') fail(`${serviceWhere}.${field} must be a non-empty string`);
+        normalized[field] = entry[field];
+      }
+      for (const field of SERVICE_URL_FIELDS) {
+        if (entry[field] === undefined) continue;
+        if (typeof entry[field] !== 'string' || !/^https?:\/\/[^\s]+$/.test(entry[field])) {
+          fail(`${serviceWhere}.${field} must be an http(s) URL`);
+        }
         normalized[field] = entry[field];
       }
       return normalized;

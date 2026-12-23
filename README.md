@@ -191,6 +191,14 @@ location / {
 (корень); для публикации в подкаталоге задайте префикс, например `/portal`.
 Лог пишется в `portal.log` в корне репозитория.
 
+OpenCode web UI и доска Ensemble вынесены с основного сайта на отдельный origin
+`:12082`: SPA OpenCode требует корень origin'а (его роутер знает только `/`,
+`/settings`, `/connect`, `/components`, `/new-session` и `/server/...`), поэтому
+подпутём она работать не может. Там же тот же OAuth-гейт:
+
+* `http://<host>:12082/` — OpenCode;
+* `http://<host>:12082/ensamble/` — доска Ensemble (плагин).
+
 ## Копирование и HTTP
 
 `navigator.clipboard` работает только в «защищённом контексте» (HTTPS или localhost), а сайт открывают
