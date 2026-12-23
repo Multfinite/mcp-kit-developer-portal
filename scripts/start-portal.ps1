@@ -5,8 +5,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-# The portal is published behind nginx under /portal/ on this stand.
-if (-not $env:MCPKIT_PORTAL_BASE) { $env:MCPKIT_PORTAL_BASE = '/portal' }
+# The portal is published at the site root on this stand. Set
+# MCPKIT_PORTAL_BASE to a prefix (e.g. /portal) for other deployments.
+if ($null -eq $env:MCPKIT_PORTAL_BASE) { $env:MCPKIT_PORTAL_BASE = '' }
 
 $node = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $node) { $node = 'W:\Program Files\nodejs\node.exe' }

@@ -162,17 +162,20 @@ MCP endpoint формируется как `http://<address>/<path>/<service>/mc
 
 ## Развёртывание на стенде
 
-Портал опубликован на этом стенде за nginx по адресу
-`http://<host>:12080/portal/` (вход через общий OAuth2/OIDC-гейт, как у остальных
-маршрутов).
+Портал опубликован на этом стенде за nginx в корне сайта:
+`http://<host>:12080/` (вход через общий OAuth2/OIDC-гейт, как у остальных
+маршрутов). Он заменяет старую навигацию: `/`, `/<машина>/`, `/<машина>/<сервис>/`
+и `/status/` отдаёт портал, а MCP endpoint'ы `/.../mcp`, реальные корни сервисов
+(cognee, graphiti, …), `/oauth2/` и `/oidc/` остаются за своими upstream'ами —
+у nginx они выигрывают как более длинные префиксы.
 
 nginx:
 
 ```nginx
-location /portal/ {
+location / {
   auth_request /_gate;
   error_page 401 = @oauth2_signin;
-  proxy_pass http://127.0.0.1:8130/;   # слэш на конце срезает /portal/
+  proxy_pass http://127.0.0.1:8130;   # без слэша: URI сохраняется
   proxy_set_header Host $host;
   proxy_set_header X-Real-IP $remote_addr;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -183,8 +186,9 @@ location /portal/ {
 ```
 
 Автозапуск на Windows — задача планировщика `Multfinite-MCPKit-portal`
-(при входе пользователя), она выполняет `scripts/start-portal.ps1` с
-`MCPKIT_PORTAL_BASE=/portal` и перезапускает процесс при падении.
+(при входе пользователя), она выполняет `scripts/start-portal.ps1` и
+перезапускает процесс при падении. `MCPKIT_PORTAL_BASE` на этом стенде пуст
+(корень); для публикации в подкаталоге задайте префикс, например `/portal`.
 Лог пишется в `portal.log` в корне репозитория.
 
 ## Копирование и HTTP
