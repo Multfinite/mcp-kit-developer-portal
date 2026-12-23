@@ -1,0 +1,78 @@
+{
+  "host": "127.0.0.1",
+  "port": 8130,
+  "probeTimeoutMs": 4000,
+  "cacheTtlMs": 15000,
+  "machines": [
+    {
+      "id": "host",
+      "address": "192.168.100.1:12080",
+      "path": "host",
+      "services": [
+        { "id": "opencode", "mcp": false },
+        "desktop-commander",
+        "windows-mcp",
+        "filesystem",
+        "git",
+        "serena",
+        "codegraph",
+        "dbhub",
+        "markitdown",
+        "everything-search",
+        "simple-files-vectorstore",
+        "playwright",
+        "codebase-memory-mcp",
+        "obsidian",
+        "yandex-music",
+        "vscode-as-mcp"
+      ]
+    },
+    {
+      "id": "wsl-debian",
+      "address": "192.168.100.1:12080",
+      "path": "wsl/debian",
+      "services": [
+        "cognee",
+        "graphiti",
+        "memory-bank-mcp",
+        "gdrive",
+        "sequentialthinking",
+        "duckduckgo",
+        "fetch",
+        "io-draw",
+        "mcp-compass",
+        "context7",
+        "neo4j-global",
+        "qdrant-global",
+        "playwright"
+      ]
+    },
+    {
+      "id": "workstation",
+      "address": "192.168.100.1:12080",
+      "path": "workstation",
+      "services": [
+        "desktop-commander",
+        "windows-mcp",
+        "filesystem",
+        "git",
+        "serena",
+        "codegraph",
+        "dbhub",
+        "markitdown",
+        "everything-search",
+        "simple-files-vectorstore",
+        "playwright",
+        "codebase-memory-mcp",
+        "obsidian"
+      ]
+    },
+    {
+      "id": "global",
+      "address": "192.168.100.1:12080",
+      "path": "global",
+      "services": ["cognee", "graphiti", "memory-bank-mcp", "gdrive", "sequentialthinking", "fetch", "context7"]
+    }
+  ]
+}
+

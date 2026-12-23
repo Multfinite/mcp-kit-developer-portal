@@ -19,6 +19,8 @@
 | `public/error-404.html`, `error-500.html`, `error-502.html`, `error-503.html` | Страницы ошибок с подсказкой «проверьте, что сервис запущен» |
 | `public/styles.css` | Единый дизайн-язык: токены (CSS custom properties) + компоненты |
 | `public/app.js` | Данные + тема, поиск/фильтры, копирование, табы, toast, рендер страниц |
+| `server/` | Node.js-бэкенд: статика портала + JSON API статуса MCP-серверов |
+| `server.config.json` | Конфигурация бэкенда: адрес, порт, машины, сервисы, таймауты |
 
 > Почему `index.html` лежит в корне, а остальное — в `public/`: превью собирается Vite
 > (`npm run build` → `dist/`). `src/site-entry.ts` лишь подключает `public/styles.css` и
@@ -138,3 +140,23 @@ server {
 
 Адреса, статусы (`DEMO_STATUS`), сниппеты подключения и время проверок — показные.
 Токены и секреты на сайте не хранятся.
+
+## Бэкенд (Node.js)
+
+`server/` поднимает портал и API без единой зависимости (только стандартная библиотека, Node.js 20+).
+
+```sh
+npm start   # http://127.0.0.1:8130/  (порт и хост из server.config.json; PORT / HOST переопределяют)
+npm test    # node:test: конфиг, пробы, кэш, статика, API
+```
+
+| Метод и путь | Ответ |
+| --- | --- |
+| `GET /api/health` | `{ "status": "ok", "uptimeSec": 12, "now": "…" }` |
+| `GET /api/status` | статус каждого MCP endpoint: `state` (`up`/`down`), `httpStatus` или `error`, `latencyMs`, `checkedAt`, `summary`, `cached` |
+| `GET /api/status?refresh=1` | принудительный опрос вне кэша |
+
+* Конфиг — `server.config.json` (путь переопределяется `MCPKIT_PORTAL_CONFIG`). `address` машины — это entry point `host[:port]`; на текущем стенде nginx слушает `12080`, поэтому используется `192.168.100.1:12080`.
+* Проба — `GET <root>/mcp` с таймаутом `probeTimeoutMs`. Любой HTTP-статус < 500 (`302`, `401`, `406`…) считается «up»: сервер отвечает. `5xx`, таймаут и сетевая ошибка — «down». Результат кэшируется на `cacheTtlMs`; `?refresh=1` обходит кэш.
+* Статика: `/` → `dist/index.html` (если собран) или `index.html`; отдаются только `dist/` и `public/`, без листинга каталогов, dot-файлов и выхода за корень.
+* Лог: одна строка на запрос, например `GET /api/status 200 34ms`.
