@@ -149,8 +149,8 @@
 
   /** Быстрые ссылки на главной */
   var QUICK_LINKS = [
-    { title: 'OpenCode', desc: 'Веб-интерфейс ИИ-агента', icon: 'code', url: 'http://127.0.0.1:12082/', path: 'http://127.0.0.1:12082/', to: { machine: 'host', service: 'opencode' } },
-    { title: 'Доска Ensemble', desc: 'Канбан задач и агентов', icon: 'board', url: 'http://127.0.0.1:12082/ensamble/', path: 'http://127.0.0.1:12082/ensamble/', to: { machine: 'host', service: 'opencode', child: 'ensamble' } },
+    { title: 'OpenCode', desc: 'Веб-интерфейс ИИ-агента', icon: 'code', url: '/opencode/', path: '/opencode/', to: { machine: 'host', service: 'opencode' } },
+    { title: 'Доска Ensemble', desc: 'Канбан задач и агентов', icon: 'board', url: '/opencode/ensamble/', path: '/opencode/ensamble/', to: { machine: 'host', service: 'opencode', child: 'ensamble' } },
     { title: 'OIDC', desc: 'Провайдер аутентификации', icon: 'key', path: '/oidc/', to: { page: 'oidc' } },
     { title: 'OAuth2', desc: 'Прокси авторизации (SSO)', icon: 'shield', path: '/oauth2/', to: { page: 'signin' } }
   ];
@@ -450,6 +450,83 @@
     return '<span class="badge ' + s.cls + (large ? ' badge--lg' : '') + '">' + icon(s.icon) + s.label + '</span>';
   }
 
+  /* ---- Live-статус на обычных страницах --------------------------------- */
+
+  /** Слот статуса: заполняется один раз после загрузки страницы из /portal/api/status. */
+  function statusSlot(key) {
+    return '<span class="badge badge--unknown" data-status-slot="' + esc(key) + '" title="Live-статус ещё не проверен">' +
+      icon('help') + 'неизвестно</span>';
+  }
+
+  var statusRequest = null;
+
+  function fetchStatus() {
+    if (!BOOTSTRAP) return Promise.reject(new Error('нет бэкенда'));
+    if (!statusRequest) {
+      statusRequest = fetch(ROOT + 'portal/api/status', { headers: { accept: 'application/json' } })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (payload) {
+          var map = {};
+          (payload.services || []).forEach(function (item) { map[item.id] = item; });
+          return map;
+        });
+    }
+    return statusRequest;
+  }
+
+  function setStatusBadge(el, state, label, detail, checkedAt) {
+    var large = el.classList.contains('badge--lg');
+    var cls = state === 'up' ? 'badge--up' : (state === 'down' ? 'badge--down' : 'badge--unknown');
+    el.className = 'badge ' + cls + (large ? ' badge--lg' : '');
+    el.innerHTML = icon(state === 'up' ? 'circle-check' : (state === 'down' ? 'circle-x' : 'help')) + esc(label);
+    var title = detail || '';
+    if (checkedAt) title += (title ? ' · ' : '') + 'проверено ' + new Date(checkedAt).toLocaleTimeString('ru-RU');
+    el.title = title;
+  }
+
+  function detailOf(item) {
+    var detail = item.error ? item.error : (item.httpStatus ? 'HTTP ' + item.httpStatus : '');
+    if (item.latencyMs != null) detail += (detail ? ' · ' : '') + item.latencyMs + ' ms';
+    return detail;
+  }
+
+  function fillStatusSlot(el, map) {
+    var key = el.getAttribute('data-status-slot');
+    if (key.indexOf('machine:') === 0) {
+      var m = findMachine(key.slice(8));
+      if (!m) return;
+      var items = m.items.filter(function (s) { return s.mcp; }).map(function (s) { return map[m.id + '/' + s.id]; }).filter(Boolean);
+      var down = items.filter(function (item) { return item.state === 'down'; });
+      var up = items.filter(function (item) { return item.state === 'up'; });
+      var detail = down.slice(0, 3).map(function (item) { return item.id + ': ' + detailOf(item); }).join('; ');
+      if (down.length) setStatusBadge(el, 'down', down.length + ' недоступно', detail);
+      else if (items.length && up.length === items.length) setStatusBadge(el, 'up', 'все доступны', items.length + ' проверено');
+      else setStatusBadge(el, 'unknown', 'неизвестно', 'Нет данных проверки');
+      return;
+    }
+    var item = map[key];
+    if (!item) {
+      setStatusBadge(el, 'unknown', 'неизвестно', 'Сервис не проверялся');
+      return;
+    }
+    setStatusBadge(el, item.state === 'up' ? 'up' : 'down', item.state === 'up' ? 'доступен' : 'недоступен', detailOf(item), item.checkedAt);
+  }
+
+  function decorateStatuses() {
+    var slots = $$('[data-status-slot]');
+    if (!slots.length) return;
+    fetchStatus().then(function (map) {
+      slots.forEach(function (el) { fillStatusSlot(el, map); });
+    }).catch(function (err) {
+      slots.forEach(function (el) {
+        el.title = 'Live-статус недоступен: ' + ((err && err.message) || err);
+      });
+    });
+  }
+
   function copyBtn(value, label) {
     return '<button type="button" class="copy-btn" data-copy="' + esc(value) + '" aria-label="' + esc(label) +
       '" title="' + esc(label) + '">' + icon('copy') + '</button>';
@@ -484,7 +561,7 @@
       '<p class="machine-card__platform">' + esc(m.platform) + '</p></div></div>' +
       '<p class="machine-card__desc">' + esc(m.desc) + '</p>' +
       '<div class="machine-card__meta"><span class="tag" title="Адрес">' + esc(addressOf(m)) + '</span>' +
-      '<span class="tag" title="Базовый путь">/' + esc(m.path) + '/</span></div>' +
+      '<span class="tag" title="Базовый путь">/' + esc(m.path) + '/</span>' + statusSlot('machine:' + m.id) + '</div>' +
       '<div class="machine-card__foot"><span class="machine-card__count"><strong>' + n + '</strong> ' + plural(n, WORDS.service) + '</span>' +
       '<span class="machine-card__cta">Открыть ' + icon('arrow-right') + '</span></div></article>';
   }
@@ -497,7 +574,7 @@
     return '<article class="card card--interactive service-card" data-card data-type="' + esc(s.type) + '" data-search="' + esc(s.search) + '">' +
       '<div class="service-card__head"><span class="tile">' + icon(t.icon) + '</span><div class="service-card__titles">' +
       '<h3 class="service-card__title"><a class="stretched" href="' + href('service', { service: s }) + '">' + esc(s.id) + '</a></h3>' +
-      typeBadge(s.type, false) + '</div></div>' +
+      typeBadge(s.type, false) + (s.mcp ? statusSlot(s.machine.id + '/' + s.id) : '') + '</div></div>' +
       '<p class="service-card__desc">' + esc(s.desc) + '</p>' +
       '<ul class="endpoints" aria-label="Адреса сервиса ' + esc(s.id) + '">' +
       '<li class="endpoint"><span class="endpoint__label">корень</span><code class="endpoint__path">' + esc(s.rootPath) + '</code>' +
@@ -945,7 +1022,7 @@
     view.innerHTML = breadcrumbs([{ label: 'MCP Kit', href: href('home') }, { label: m.id, mono: true }]) +
       pageHead({
         icon: m.icon, title: m.id, lead: m.desc,
-        badges: '<a class="badge badge--unknown badge--lg" href="' + href('status') + '" title="Открыть страницу статуса">' + icon('help') + 'Статус: не проверен</a>' +
+        badges: '<span class="badge badge--unknown badge--lg" data-status-slot="machine:' + esc(m.id) + '" title="Live-статус ещё не проверен">' + icon('help') + 'Статус: проверяется…</span>' +
           '<span class="badge badge--lg">' + esc(m.platform) + '</span>',
         meta: '<dl class="page-meta">' +
           '<div class="page-meta__item"><dt class="page-meta__label">Адрес</dt><dd><code class="tag">' + esc(addressOf(m)) + '</code></dd><dd>' + copyBtn(addressOf(m), 'Копировать адрес ' + addressOf(m)) + '</dd></div>' +
@@ -1084,7 +1161,7 @@
       pageHead({
         icon: (TYPES[s.type] || TYPES.mcp).icon, title: s.id, lead: s.desc,
         badges: typeBadge(s.type, true).replace('class="badge"', 'class="badge badge--accent badge--lg"') +
-          '<span class="badge badge--mono badge--lg">' + esc(m.id) + '</span>'
+          '<span class="badge badge--mono badge--lg">' + esc(m.id) + '</span>' + (s.mcp ? statusSlot(m.id + '/' + s.id) : '')
       }) +
       '<div class="service-layout">' + connect + details + '</div>' +
       '<p class="u-mt-28"><a class="back-link" href="' + href('machine', { machine: m }) + '">' + icon('arrow-left') +
@@ -1419,6 +1496,7 @@
     ensureToastRegion();
     renderChrome(ctx, page);
     if (PAGES[page]) PAGES[page](ctx);
+    if (page === 'home' || page === 'machine' || page === 'service' || page === 'nested') decorateStatuses();
 
     $$('[data-now]').forEach(function (el) {
       var d = new Date();
@@ -1433,5 +1511,6 @@
 
   ready(boot);
 })();
+
 
 

@@ -119,8 +119,8 @@ export function normalizeConfig(input) {
       }
       for (const field of SERVICE_URL_FIELDS) {
         if (entry[field] === undefined) continue;
-        if (typeof entry[field] !== 'string' || !/^https?:\/\/[^\s]+$/.test(entry[field])) {
-          fail(`${serviceWhere}.${field} must be an http(s) URL`);
+        if (typeof entry[field] !== 'string' || !/^(https?:\/\/|\/)[^\s]*$/.test(entry[field])) {
+          fail(`${serviceWhere}.${field} must be an http(s) URL or a root-relative path`);
         }
         normalized[field] = entry[field];
       }

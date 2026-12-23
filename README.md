@@ -69,6 +69,10 @@ npm test    # node --test server/test
 | `GET /portal/api/status` | Статус каждого MCP endpoint: `state` (`up`/`down`), `httpStatus` или `error`, `latencyMs`, `checkedAt`, `summary`, `cached` |
 | `GET /portal/api/status?refresh=1` | Принудительный опрос вне кэша |
 
+Карточки машин и сервисов на всех страницах показывают live-статус из
+`/portal/api/status`: значок up/down/unknown, а в подсказке — ошибка, HTTP-код,
+задержка и время проверки.
+
 ## Конфигурация
 
 `server.config.json` (путь переопределяется `MCPKIT_PORTAL_CONFIG`):

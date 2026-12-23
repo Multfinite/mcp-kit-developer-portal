@@ -16,7 +16,7 @@
         {
           "mcp": false,
           "id": "opencode",
-          "url": "http://127.0.0.1:12082/"
+          "url": "/opencode/"
         },
         "desktop-commander",
         "everything-search",
@@ -111,3 +111,4 @@
     }
   ]
 }
+

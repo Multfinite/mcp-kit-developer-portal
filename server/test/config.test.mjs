@@ -86,6 +86,23 @@ test('rejects duplicate machine and service ids', () => {
   );
 });
 
+test('accepts external urls and root-relative paths for services', () => {
+  const external = normalizeConfig(base({
+    machines: [{ id: 'lab', address: '10.0.0.5', services: [{ id: 'ui', url: 'https://example.com/ui/' }] }],
+  }));
+  assert.equal(external.machines[0].services[0].url, 'https://example.com/ui/');
+
+  const relative = normalizeConfig(base({
+    machines: [{ id: 'lab', address: '10.0.0.5', services: [{ id: 'ui', url: '/opencode/' }] }],
+  }));
+  assert.equal(relative.machines[0].services[0].url, '/opencode/');
+
+  assert.throws(
+    () => normalizeConfig(base({ machines: [{ id: 'lab', address: '10.0.0.5', services: [{ id: 'ui', url: 'javascript:alert(1)' }] }] })),
+    /url/,
+  );
+});
+
 test('rejects malformed services', () => {
   assert.throws(() => normalizeConfig(base({ machines: [{ id: 'lab', address: '10.0.0.5', services: [42] }] })), /services/);
   assert.throws(() => normalizeConfig(base({ machines: [{ id: 'lab', address: '10.0.0.5', services: ['Git'] }] })), /slug/);
