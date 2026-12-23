@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>MCP Kit — локальный стенд MCP-серверов</title>
+    <meta name="description" content="MCP Kit: навигация по MCP-серверам на машинах host, wsl-debian, workstation и global." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b45309'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M13.5 14 9.5 10M18.5 14l4-4M16 19.5V23'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='16' cy='16' r='3.2'/%3E%3Ccircle cx='8' cy='8.5' r='2.2'/%3E%3Ccircle cx='24' cy='8.5' r='2.2'/%3E%3Ccircle cx='16' cy='25' r='2.2'/%3E%3C/g%3E%3C/svg%3E" />
+
+    <!--
+      Подключение ресурсов.
+      На обычном nginx без сборки (как на остальных страницах) используйте:
+        <link rel="stylesheet" href="styles.css">
+        <script src="app.js"></script>
+      В этом репозитории превью собирает Vite: src/site-entry.ts импортирует
+      public/styles.css и public/app.js, чтобы dist/index.html был автономным файлом.
+    -->
+    <script type="module" src="/src/site-entry.ts"></script>
+  </head>
+
+  <body data-page="home">
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
+    <header class="site-header" data-site-header></header>
+
+    <main id="main" class="container page">
+      <!-- Hero + поиск -->
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">Developer portal</p>
+        <h1 class="hero__title" id="hero-title">MCP Kit</h1>
+        <p class="hero__subtitle">локальный стенд MCP-серверов</p>
+
+        <div class="hero__tools">
+          <form class="search search--hero" role="search" data-search-form>
+            <label class="sr-only" for="global-search">Поиск по сервисам: название или путь</label>
+            <span class="search__icon" data-icon="search"></span>
+            <input class="search__input" id="global-search" type="search" autocomplete="off" spellcheck="false"
+                   placeholder="Найти сервис по названию или пути…" data-search-input />
+            <span class="search__aside">
+              <kbd data-search-hint title="Нажмите «/» для быстрого поиска">/</kbd>
+              <button type="button" class="search__clear" data-search-clear hidden aria-label="Очистить поиск">
+                <span data-icon="x"></span>
+              </button>
+            </span>
+          </form>
+
+          <ul class="hero__stats" data-hero-stats aria-label="Сводка"></ul>
+
+          <p class="hero__sample">
+            <span>Пример MCP endpoint:</span>
+            <code class="tag">http://192.168.100.10/wsl/debian/cognee/mcp</code>
+            <button type="button" class="copy-btn" data-copy="http://192.168.100.10/wsl/debian/cognee/mcp"
+                    aria-label="Копировать пример MCP endpoint" title="Копировать пример MCP endpoint">
+              <span data-icon="copy"></span>
+            </button>
+          </p>
+        </div>
+      </section>
+
+      <!-- Результаты поиска (показываются вместо остальных блоков) -->
+      <section class="section" data-search-results hidden aria-labelledby="results-title">
+        <div class="section__head">
+          <h2 class="section__title" id="results-title">Результаты поиска</h2>
+          <p class="section__hint" data-result-meta aria-live="polite"></p>
+        </div>
+        <div data-result-list></div>
+      </section>
+
+      <!-- Машины -->
+      <section class="section" id="machines" data-hide-on-search aria-labelledby="machines-title">
+        <div class="section__head">
+          <h2 class="section__title" id="machines-title">Машины</h2>
+          <p class="section__hint">Выберите машину, чтобы увидеть её сервисы</p>
+        </div>
+        <div class="grid grid--machines" data-machines></div>
+      </section>
+
+      <!-- Быстрые ссылки -->
+      <section class="section" id="quick" data-hide-on-search aria-labelledby="quick-title">
+        <div class="section__head">
+          <h2 class="section__title" id="quick-title">Быстрые ссылки</h2>
+          <p class="section__hint">Самое частое — в один клик</p>
+        </div>
+        <div class="grid grid--quick" data-quick-links></div>
+      </section>
+
+      <!-- Галерея шаблонов страниц -->
+      <section class="section" id="templates" data-hide-on-search aria-labelledby="templates-title">
+        <div class="section__head">
+          <h2 class="section__title" id="templates-title">Шаблоны страниц</h2>
+          <p class="section__hint">Все страницы в одном дизайн-языке</p>
+        </div>
+        <ul class="grid grid--templates" data-templates></ul>
+      </section>
+
+      <noscript><p class="noscript">Для отображения списка машин и поиска включите JavaScript. Сайт работает офлайн и ничего не отправляет во внешнюю сеть.</p></noscript>
+    </main>
+
+    <footer data-site-footer></footer>
+  </body>
+</html>

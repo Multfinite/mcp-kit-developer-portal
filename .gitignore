@@ -1,0 +1,12 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+*.local
+.idea/
+.vscode/

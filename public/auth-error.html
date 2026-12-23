@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Доступ запрещён · MCP Kit</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b45309'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M13.5 14 9.5 10M18.5 14l4-4M16 19.5V23'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='16' cy='16' r='3.2'/%3E%3Ccircle cx='8' cy='8.5' r='2.2'/%3E%3Ccircle cx='24' cy='8.5' r='2.2'/%3E%3Ccircle cx='16' cy='25' r='2.2'/%3E%3C/g%3E%3C/svg%3E" />
+    <!--
+      Если страница отдаётся по произвольному URL, раскомментируйте <base>:
+      <base href="/">
+    -->
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js"></script>
+  </head>
+
+  <!-- Ошибка доступа 401/403. Вариант выбирается параметром ?code=401 (по умолчанию 403). -->
+  <body data-page="auth-error">
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+    <div class="auth">
+      <div class="auth__top">
+        <a class="brand" href="index.html" aria-label="MCP Kit — на главную">
+          <span class="brand__mark"><span data-icon="logo"></span></span><span>MCP Kit</span>
+        </a>
+        <div data-theme-switch></div>
+      </div>
+
+      <main id="main" class="auth-card auth-card--wide">
+        <span class="badge badge--down badge--lg"><span data-icon="lock" data-icon-class="icon--sm"></span><span data-ae-badge>403 · Forbidden</span></span>
+        <h1 class="error-title" data-ae-title>Доступ запрещён</h1>
+        <p class="error-text" data-ae-text>Вы вошли, но у вашей учётной записи нет прав на этот ресурс. Обратитесь к владельцу стенда или войдите под другой записью.</p>
+
+        <dl class="kv-inline">
+          <div class="kv-inline__row"><dt>Причина</dt><dd data-ae-reason>access_denied</dd></div>
+          <div class="kv-inline__row"><dt>Request ID</dt><dd>req-7f3a9c21
+            <button type="button" class="copy-btn" data-copy="req-7f3a9c21" aria-label="Копировать Request ID" title="Копировать Request ID"><span data-icon="copy"></span></button></dd></div>
+          <div class="kv-inline__row"><dt>Время</dt><dd><time data-now></time></dd></div>
+        </dl>
+
+        <div class="btn-row u-mt-28">
+          <a class="btn btn--primary btn--lg" href="auth-signin.html"><span data-icon="login"></span>Войти заново</a>
+          <a class="btn btn--lg" href="index.html"><span data-icon="home"></span>На главную</a>
+        </div>
+
+        <nav class="error-switch" aria-label="Вариант ошибки">
+          <span>Показать:</span>
+          <a class="chip" href="auth-error.html?code=401" data-ae-code="401">401</a>
+          <a class="chip" href="auth-error.html?code=403" data-ae-code="403" aria-current="true">403</a>
+        </nav>
+      </main>
+    </div>
+  </body>
+</html>
